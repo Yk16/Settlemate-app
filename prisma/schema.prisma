@@ -1,0 +1,437 @@
+// Prisma schema for SettleMate - SQLite version
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// NOTE: SQLite does not support enums.
+// Enum values are stored as plain strings.
+// Valid values are documented in comments.
+// ============================================
+
+// ============================================
+// USER MODEL
+// UserRole: USER | OWNER | PROVIDER | ADMIN
+// AccountStatus: PENDING | VERIFIED | BLOCKED
+// ============================================
+
+model User {
+  id            String   @id @default(uuid())
+  email         String?  @unique
+  phone         String?  @unique
+  passwordHash  String?
+  role          String   @default("USER")
+  status        String   @default("PENDING")
+
+  // Profile Information
+  firstName     String?
+  lastName      String?
+  avatar        String?
+  dateOfBirth   DateTime?
+  gender        String?
+  occupation    String?
+
+  // KYC Information
+  aadhaarVerified Boolean  @default(false)
+  panVerified     Boolean  @default(false)
+  kycDocuments    String   @default("[]")  // JSON array of strings
+
+  // Trust & Security
+  trustScore    Float    @default(0)
+  lastLoginAt   DateTime?
+  loginAttempts Int      @default(0)
+  lockedUntil   DateTime?
+
+  // OAuth
+  oauthProvider String?
+  oauthId       String?
+
+  // Timestamps
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  refreshTokens   RefreshToken[]
+  otpCodes        OTPCode[]
+  auditLogs       AuditLog[]
+  houses          House[]
+  bookings        Booking[]
+  flatmateProfile FlatmateProfile?
+  agreements      Agreement[]       @relation("TenantAgreements")
+  ownerAgreements Agreement[]       @relation("OwnerAgreements")
+  payments        Payment[]
+  serviceListings ServiceProvider[]
+  serviceBookings ServiceBooking[]
+  reviewsWritten  Review[]          @relation("AuthoredReviews")
+  reviewsReceived Review[]          @relation("TargetUserReviews")
+  messages        Message[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([role, status])
+  @@map("users")
+}
+
+// ============================================
+// REFRESH TOKEN MODEL
+// ============================================
+
+model RefreshToken {
+  id          String   @id @default(uuid())
+  token       String   @unique
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceInfo  String?
+  ipAddress   String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  revokedAt   DateTime?
+
+  @@index([userId])
+  @@index([token])
+  @@map("refresh_tokens")
+}
+
+// ============================================
+// OTP CODE MODEL
+// OTPPurpose: LOGIN | REGISTRATION | PASSWORD_RESET | AGREEMENT_SIGN
+// ============================================
+
+model OTPCode {
+  id        String   @id @default(uuid())
+  code      String
+  phone     String
+  purpose   String   // LOGIN | REGISTRATION | PASSWORD_RESET | AGREEMENT_SIGN
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts  Int      @default(0)
+  verified  Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([phone, purpose])
+  @@index([code, phone])
+  @@map("otp_codes")
+}
+
+// ============================================
+// AUDIT LOG MODEL
+// ============================================
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  resource  String
+  details   String?  // JSON string
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================
+// HOUSE MODEL
+// HouseType: APARTMENT | INDEPENDENT_HOUSE | VILLA | PG | SHARED_ROOM | STUDIO
+// FurnishingStatus: FURNISHED | SEMI_FURNISHED | UNFURNISHED
+// HouseStatus: AVAILABLE | RENTED | INACTIVE | UNDER_MAINTENANCE
+// ============================================
+
+model House {
+  id              String   @id @default(uuid())
+  ownerId         String
+  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  // Basic Information
+  title           String
+  description     String?
+  type            String   // HouseType
+
+  // Address
+  addressLine1    String
+  addressLine2    String?
+  city            String
+  state           String
+  pincode         String
+  latitude        Float?
+  longitude       Float?
+
+  // Pricing
+  rent            Int      // Monthly rent in smallest currency unit
+  deposit         Int      // Security deposit
+  maintenanceCharges Int?  // Monthly maintenance
+
+  // Property Details
+  bedrooms        Int      @default(1)
+  bathrooms       Int      @default(1)
+  area            Int?     // Square feet
+  floor           Int?
+  totalFloors     Int?
+
+  // Features
+  furnishing      String   @default("UNFURNISHED")  // FurnishingStatus
+  amenities       String   @default("[]")            // JSON array
+  images          String   @default("[]")            // JSON array
+
+  // Preferences
+  preferredTenants String  @default("[]")            // JSON array e.g. ["family","bachelor"]
+  petsAllowed     Boolean  @default(false)
+
+  // Availability
+  status          String   @default("AVAILABLE")     // HouseStatus
+  availableFrom   DateTime @default(now())
+
+  // Metrics
+  viewCount       Int      @default(0)
+  inquiryCount    Int      @default(0)
+
+  // Timestamps
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  bookings        Booking[]
+  agreements      Agreement[]
+  reviews         Review[]
+
+  @@index([ownerId])
+  @@index([city, status])
+  @@index([rent])
+  @@index([type, furnishing])
+  @@index([status, availableFrom])
+  @@map("houses")
+}
+
+// ============================================
+// BOOKING MODEL
+// BookingStatus: REQUESTED | ACCEPTED | REJECTED | CANCELLED
+// ============================================
+
+model Booking {
+  id              String   @id @default(uuid())
+  houseId         String
+  house           House    @relation(fields: [houseId], references: [id], onDelete: Cascade)
+  userId          String   // The tenant
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  status          String   @default("REQUESTED")
+  message         String?
+  checkInDate     DateTime?
+  checkOutDate    DateTime?
+  
+  agreements      Agreement[]
+  payments        Payment[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([houseId])
+  @@index([userId])
+  @@map("bookings")
+}
+
+// ============================================
+// FLATMATE PROFILE MODEL
+// ============================================
+
+model FlatmateProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  budget          Int      // Max budget
+  lifestyle       String   @default("[]") // JSON array (e.g., ["smoker", "non-vegetarian"])
+  lookingFor      String   @default("[]") // JSON array of desired roommate traits
+  occupation      String?
+  bio             String?
+  moveInDate      DateTime?
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("flatmate_profiles")
+}
+
+// ============================================
+// AGREEMENT MODEL
+// AgreementStatus: DRAFT | SIGNED | ACTIVE | EXPIRED
+// ============================================
+
+model Agreement {
+  id              String   @id @default(uuid())
+  bookingId       String
+  booking         Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  
+  tenantId        String
+  tenant          User     @relation("TenantAgreements", fields: [tenantId], references: [id])
+  ownerId         String
+  owner           User     @relation("OwnerAgreements", fields: [ownerId], references: [id])
+  houseId         String
+  house           House    @relation(fields: [houseId], references: [id], onDelete: NoAction)
+
+  status          String   @default("DRAFT")
+  documentUrl     String?  // PDF link
+  rentAmount      Int
+  depositAmount   Int
+  startDate       DateTime
+  endDate         DateTime
+  terms           String?  // JSON string or plain text
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([bookingId])
+  @@index([tenantId])
+  @@index([ownerId])
+  @@map("agreements")
+}
+
+// ============================================
+// PAYMENT MODEL
+// PaymentType: RENT | DEPOSIT | SERVICE | PLATFORM_FEE
+// PaymentStatus: PENDING | SUCCESS | FAILED
+// ============================================
+
+model Payment {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  
+  type             String   // RENT, DEPOSIT, SERVICE
+  amount           Int
+  currency         String   @default("INR")
+  status           String   @default("PENDING")
+  
+  providerId       String?  // e.g. Razorpay Order ID
+  paymentId        String?  // e.g. Razorpay Payment ID
+  
+  // Optional relations depending on payment type
+  bookingId        String?
+  booking          Booking? @relation(fields: [bookingId], references: [id])
+  serviceBookingId String?
+  serviceBooking   ServiceBooking? @relation(fields: [serviceBookingId], references: [id])
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId])
+  @@index([providerId])
+  @@map("payments")
+}
+
+// ============================================
+// SERVICE PROVIDER / LISTING MODEL
+// Type: MAID | COOK | LAUNDRY | FURNITURE | APPLIANCE
+// ============================================
+
+model ServiceProvider {
+  id              String   @id @default(uuid())
+  providerId      String
+  provider        User     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  
+  type            String   
+  title           String
+  description     String?
+  price           Int
+  pricingModel    String   @default("PER_MONTH") // PER_MONTH | PER_JOB | ONE_TIME
+  images          String   @default("[]") // JSON array
+
+  bookings        ServiceBooking[]
+  reviews         Review[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([providerId])
+  @@map("service_providers")
+}
+
+// ============================================
+// SERVICE BOOKING MODEL
+// Status: REQUESTED | ACCEPTED | COMPLETED | CANCELLED
+// ============================================
+
+model ServiceBooking {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  listingId       String
+  listing         ServiceProvider @relation(fields: [listingId], references: [id])
+  
+  status          String   @default("REQUESTED")
+  startDate       DateTime?
+  endDate         DateTime?
+  totalAmount     Int
+  
+  payments        Payment[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId])
+  @@index([listingId])
+  @@map("service_bookings")
+}
+
+// ============================================
+// CHAT & MESSAGING MODELS
+// ============================================
+
+model Message {
+  id              String   @id @default(uuid())
+  senderId        String
+  sender          User     @relation(fields: [senderId], references: [id])
+  
+  roomId          String   // A custom ID string: "chat-user1-user2" or flatmate group ID
+  content         String
+  isRead          Boolean  @default(false)
+
+  createdAt       DateTime @default(now())
+
+  @@index([roomId])
+  @@index([senderId])
+  @@map("messages")
+}
+
+// ============================================
+// REVIEW MODEL
+// ============================================
+
+model Review {
+  id              String   @id @default(uuid())
+  authorId        String
+  author          User     @relation("AuthoredReviews", fields: [authorId], references: [id])
+  
+  // A review can optionally target a user, house, or service provider
+  targetUserId    String?
+  targetUser      User?    @relation("TargetUserReviews", fields: [targetUserId], references: [id])
+  
+  houseId         String?
+  house           House?   @relation(fields: [houseId], references: [id])
+  
+  serviceId       String?
+  service         ServiceProvider? @relation(fields: [serviceId], references: [id])
+
+  rating          Int      // 1-5 scale
+  comment         String?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([targetUserId])
+  @@index([houseId])
+  @@index([serviceId])
+  @@map("reviews")
+}
