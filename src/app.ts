@@ -7,6 +7,10 @@ import { errorHandler, notFoundHandler } from './shared/middleware';
 import { authRoutes } from './modules/auth';
 import { userRoutes, adminRoutes } from './modules/user';
 import { housingRoutes } from './modules/housing';
+import { bookingRoutes } from './modules/booking';
+import { flatmateRoutes } from './modules/flatmate';
+import { chatRoutes, setupSocketIO } from './modules/chat';
+import http from 'http';
 
 // Initialize Express app
 const app: Application = express();
@@ -74,6 +78,15 @@ app.use(`${API_PREFIX}/admin`, adminRoutes);
 // Housing routes
 app.use(`${API_PREFIX}/houses`, housingRoutes);
 
+// Booking routes
+app.use(`${API_PREFIX}/bookings`, bookingRoutes);
+
+// Flatmate routes
+app.use(`${API_PREFIX}/flatmates`, flatmateRoutes);
+
+// Chat routes
+app.use(`${API_PREFIX}/chat`, chatRoutes);
+
 // ============================================
 // ERROR HANDLING
 // ============================================
@@ -85,14 +98,18 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 // ============================================
-// SERVER STARTUP
+// SERVER STARTUP AND SOCKET.IO SETUP
 // ============================================
 
 const startServer = async () => {
     try {
         const port = config.port;
+        const httpServer = http.createServer(app);
+        
+        // Initialize Socket.io
+        setupSocketIO(httpServer);
 
-        app.listen(port, () => {
+        httpServer.listen(port, () => {
             console.log(`
 ╔════════════════════════════════════════════════════════════╗
 ║                                                            ║

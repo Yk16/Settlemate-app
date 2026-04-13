@@ -71,6 +71,7 @@ model User {
   reviewsWritten  Review[]          @relation("AuthoredReviews")
   reviewsReceived Review[]          @relation("TargetUserReviews")
   messages        Message[]
+  notifications   Notification[]
 
   @@index([email])
   @@index([phone])
@@ -435,3 +436,25 @@ model Review {
   @@index([serviceId])
   @@map("reviews")
 }
+ 
+// ============================================
+// NOTIFICATION MODEL
+// ============================================
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title     String
+  body      String
+  type      String   // INFO | ALERT | MESSAGE
+  isRead    Boolean  @default(false)
+  metadata  String?  // JSON string for routing info
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
