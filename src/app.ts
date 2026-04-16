@@ -7,6 +7,14 @@ import { errorHandler, notFoundHandler } from './shared/middleware';
 import { authRoutes } from './modules/auth';
 import { userRoutes, adminRoutes } from './modules/user';
 import { housingRoutes } from './modules/housing';
+import { bookingRoutes } from './modules/booking';
+import { flatmateRoutes } from './modules/flatmate';
+import { chatRoutes } from './modules/chat';
+import { agreementRoutes } from './modules/agreement';
+import { paymentRoutes } from './modules/payment';
+import { serviceRoutes } from './modules/service';
+import { setupSocket } from './socket';
+import path from 'path';
 
 // Initialize Express app
 const app: Application = express();
@@ -43,6 +51,9 @@ app.use(limiter);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// Static files (PDFs/Agreements)
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+
 // ============================================
 // HEALTH CHECK
 // ============================================
@@ -74,6 +85,24 @@ app.use(`${API_PREFIX}/admin`, adminRoutes);
 // Housing routes
 app.use(`${API_PREFIX}/houses`, housingRoutes);
 
+// Booking routes
+app.use(`${API_PREFIX}/bookings`, bookingRoutes);
+
+// Flatmate routes
+app.use(`${API_PREFIX}/flatmates`, flatmateRoutes);
+
+// Chat routes
+app.use(`${API_PREFIX}/chat`, chatRoutes);
+
+// Agreement routes
+app.use(`${API_PREFIX}/agreements`, agreementRoutes);
+
+// Payment routes
+app.use(`${API_PREFIX}/payments`, paymentRoutes);
+
+// Post Move-in Services routes
+app.use(`${API_PREFIX}/services`, serviceRoutes);
+
 // ============================================
 // ERROR HANDLING
 // ============================================
@@ -92,7 +121,7 @@ const startServer = async () => {
     try {
         const port = config.port;
 
-        app.listen(port, () => {
+        const server = app.listen(port, () => {
             console.log(`
 ╔════════════════════════════════════════════════════════════╗
 ║                                                            ║
@@ -107,6 +136,9 @@ const startServer = async () => {
 ╚════════════════════════════════════════════════════════════╝
       `);
         });
+
+        // Initialize Socket.io
+        setupSocket(server);
     } catch (error) {
         console.error('Failed to start server:', error);
         process.exit(1);
