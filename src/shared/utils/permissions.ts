@@ -1,72 +1,70 @@
-import { UserRole } from '../types/enums';
+// In a unified access system, specific capabilities dictate permissions
 
-// Permission definitions per role
-export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
-    USER: [
-        'profile:read',
-        'profile:update',
-        'houses:read',
-        'houses:search',
-        'flatmates:read',
-        'flatmates:create',
-        'agreements:read',
-        'agreements:sign',
-        'chat:read',
-        'chat:send',
-        'bookings:create',
-        'bookings:read',
-        'payments:create',
-        'payments:read',
-    ],
-    OWNER: [
-        'profile:read',
-        'profile:update',
-        'houses:create',
-        'houses:read',
-        'houses:update',
-        'houses:delete',
-        'agreements:create',
-        'agreements:read',
-        'agreements:sign',
-        'chat:read',
-        'chat:send',
-        'payments:read',
-        'payments:receive',
-    ],
-    PROVIDER: [
-        'profile:read',
-        'profile:update',
-        'services:create',
-        'services:read',
-        'services:update',
-        'services:delete',
-        'bookings:read',
-        'bookings:manage',
-        'payments:read',
-        'payments:receive',
-    ],
-    ADMIN: [
-        'admin:access',
-        'users:read',
-        'users:update',
-        'users:delete',
-        'users:verify',
-        'houses:moderate',
-        'agreements:moderate',
-        'payments:moderate',
-        'disputes:manage',
-        'analytics:read',
-    ],
+export interface UserCapabilities {
+    isAdmin: boolean;
+    isOwner: boolean;
+    isProvider: boolean;
+}
+
+const COMMON_PERMISSIONS = [
+    'profile:read',
+    'profile:update',
+    'houses:read',
+    'houses:search',
+    'flatmates:read',
+    'flatmates:create',
+    'agreements:read',
+    'agreements:sign',
+    'chat:read',
+    'chat:send',
+    'bookings:create',
+    'bookings:read',
+    'payments:create',
+    'payments:read',
+];
+
+const OWNER_PERMISSIONS = [
+    'houses:create',
+    'houses:update',
+    'houses:delete',
+    'agreements:create',
+    'payments:receive',
+];
+
+const PROVIDER_PERMISSIONS = [
+    'services:create',
+    'services:read',
+    'services:update',
+    'services:delete',
+    'bookings:manage',
+    'payments:receive',
+];
+
+const ADMIN_PERMISSIONS = [
+    'admin:access',
+    'users:read',
+    'users:update',
+    'users:delete',
+    'users:verify',
+    'houses:moderate',
+    'agreements:moderate',
+    'payments:moderate',
+    'disputes:manage',
+    'analytics:read',
+];
+
+export const hasPermission = (capabilities: UserCapabilities, permission: string): boolean => {
+    if (capabilities.isAdmin && ADMIN_PERMISSIONS.includes(permission)) return true;
+    if (capabilities.isOwner && OWNER_PERMISSIONS.includes(permission)) return true;
+    if (capabilities.isProvider && PROVIDER_PERMISSIONS.includes(permission)) return true;
+    if (COMMON_PERMISSIONS.includes(permission)) return true;
+    return false;
 };
 
-export const hasPermission = (role: UserRole, permission: string): boolean => {
-    return ROLE_PERMISSIONS[role]?.includes(permission) || false;
+export const hasAnyPermission = (capabilities: UserCapabilities, permissions: string[]): boolean => {
+    return permissions.some(p => hasPermission(capabilities, p));
 };
 
-export const hasAnyPermission = (role: UserRole, permissions: string[]): boolean => {
-    return permissions.some(p => hasPermission(role, p));
-};
-
-export const hasAllPermissions = (role: UserRole, permissions: string[]): boolean => {
-    return permissions.every(p => hasPermission(role, p));
+export const hasAllPermissions = (capabilities: UserCapabilities, permissions: string[]): boolean => {
+    return permissions.every(p => hasPermission(capabilities, p));
 };

@@ -13,7 +13,7 @@ export class PaymentService {
     /**
      * Create Razorpay order
      */
-    async createOrder(userId: string, input: CreateOrderInput) {
+    async createOrder(userId: number, input: CreateOrderInput) {
         const { amount, type, bookingId, serviceBookingId } = input;
 
         // Razorpay works in paise (smallest currency unit)
@@ -49,7 +49,7 @@ export class PaymentService {
     /**
      * Verify payment signature
      */
-    async verifyPayment(userId: string, input: VerifyPaymentInput) {
+    async verifyPayment(userId: number, input: VerifyPaymentInput) {
         const { razorpay_order_id, razorpay_payment_id, razorpay_signature, paymentId } = input;
 
         const key_secret = process.env.RAZORPAY_KEY_SECRET || 'secret_xxxxxx';
@@ -86,7 +86,7 @@ export class PaymentService {
     /**
      * Get user transactions
      */
-    async getUserPayments(userId: string) {
+    async getUserPayments(userId: number) {
         return await prisma.payment.findMany({
             where: { userId },
             orderBy: { createdAt: 'desc' },

@@ -4,7 +4,7 @@ export class ChatService {
     /**
      * Get historical messages for a room
      */
-    async getRoomMessages(roomId: string, limit = 50, cursor?: string) {
+    async getRoomMessages(roomId: string, limit = 50, cursor?: number) {
         const messages = await prisma.message.findMany({
             where: { roomId },
             take: limit,
@@ -15,7 +15,7 @@ export class ChatService {
                 sender: {
                     select: {
                         id: true,
-                        firstName: true,
+                        name: true,
                         avatar: true,
                     },
                 },
@@ -29,7 +29,7 @@ export class ChatService {
     /**
      * Save a new message
      */
-    async saveMessage(senderId: string, roomId: string, content: string) {
+    async saveMessage(senderId: number, roomId: string, content: string) {
         const message = await prisma.message.create({
             data: {
                 senderId,
@@ -40,7 +40,7 @@ export class ChatService {
                 sender: {
                     select: {
                         id: true,
-                        firstName: true,
+                        name: true,
                         avatar: true,
                     },
                 },
@@ -52,7 +52,7 @@ export class ChatService {
     /**
      * Get user's active chat rooms (custom logic based on messages sent/received)
      */
-    async getUserRooms(userId: string) {
+    async getUserRooms(userId: number) {
         // Find distinct room IDs where user sent or is intended part of (requires roomId convention)
         // E.g. roomId = `chat_<userId1>_<userId2>` or we just query for distinct.
         // For simplicity, find rooms where user sent messages

@@ -14,7 +14,7 @@ export class BookingService {
     /**
      * User requests to book a house
      */
-    async createBooking(userId: string, input: CreateBookingInput) {
+    async createBooking(userId: number, input: CreateBookingInput) {
         const { houseId, message, checkInDate } = input;
 
         // Verify house exists and is available
@@ -72,7 +72,7 @@ export class BookingService {
     /**
      * Get a specific booking
      */
-    async getBooking(userId: string, bookingId: string) {
+    async getBooking(userId: number, bookingId: number) {
         const booking = await prisma.booking.findUnique({
             where: { id: bookingId },
             include: {
@@ -80,8 +80,7 @@ export class BookingService {
                 user: {
                     select: {
                         id: true,
-                        firstName: true,
-                        lastName: true,
+                        name: true,
                         email: true,
                         phone: true,
                     },
@@ -104,7 +103,7 @@ export class BookingService {
     /**
      * Update booking status (Owner accepts/rejects, User cancels)
      */
-    async updateBookingStatus(userId: string, bookingId: string, input: UpdateBookingStatusInput) {
+    async updateBookingStatus(userId: number, bookingId: number, input: UpdateBookingStatusInput) {
         const { status } = input;
 
         const booking = await prisma.booking.findUnique({
@@ -151,7 +150,7 @@ export class BookingService {
                     select: { id: true, title: true, status: true },
                 },
                 user: {
-                    select: { id: true, firstName: true, email: true },
+                    select: { id: true, name: true, email: true },
                 },
             },
         });
@@ -166,7 +165,7 @@ export class BookingService {
     /**
      * Get bookings for a tenant
      */
-    async getTenantBookings(userId: string) {
+    async getTenantBookings(userId: number) {
         const bookings = await prisma.booking.findMany({
             where: { userId },
             include: {
@@ -191,7 +190,7 @@ export class BookingService {
     /**
      * Get bookings for an owner's houses
      */
-    async getOwnerBookings(ownerId: string) {
+    async getOwnerBookings(ownerId: number) {
         const bookings = await prisma.booking.findMany({
             where: {
                 house: { ownerId },
@@ -206,8 +205,7 @@ export class BookingService {
                 user: {
                     select: {
                         id: true,
-                        firstName: true,
-                        lastName: true,
+                        name: true,
                         email: true,
                         phone: true,
                     },

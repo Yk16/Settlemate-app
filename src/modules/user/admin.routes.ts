@@ -1,15 +1,18 @@
 import { Router } from 'express';
 import { userController } from './user.controller';
 import { validate } from '../../shared/middleware/validate.middleware';
-import { authenticate, requireRoles } from '../../shared/middleware/auth.middleware';
+import { authenticate } from '../../shared/middleware/auth.middleware';
 import { updateUserStatusSchema, userListQuerySchema } from './user.schema';
-
-import { UserRole } from '../../shared/types/enums';
 
 const router = Router();
 
 // All admin routes require authentication and ADMIN role
-router.use(authenticate, requireRoles(UserRole.ADMIN));
+router.use(authenticate, (req, res, next) => {
+    if (!req.user?.isAdmin) {
+        return res.status(403).json({ success: false, message: 'Admin access required' });
+    }
+    next();
+});
 
 /**
  * @route   GET /api/v1/admin/users

@@ -1,12 +1,5 @@
 // TypeScript Enums replicating the old Prisma Enums
 
-export enum UserRole {
-    USER = 'USER',
-    OWNER = 'OWNER',
-    PROVIDER = 'PROVIDER',
-    ADMIN = 'ADMIN'
-}
-
 export enum AccountStatus {
     PENDING = 'PENDING',
     VERIFIED = 'VERIFIED',

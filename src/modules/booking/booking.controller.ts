@@ -35,7 +35,7 @@ export class BookingController {
      * Get booking details
      */
     getBooking = asyncHandler(async (req: Request, res: Response) => {
-        const { id } = req.params;
+        const id = Number(req.params.id);
         const result = await bookingService.getBooking(req.user!.userId, id);
         successResponse(res, result);
     });
@@ -45,7 +45,7 @@ export class BookingController {
      * Update booking status (owner accepts/rejects, tenant cancels)
      */
     updateBookingStatus = asyncHandler(async (req: Request, res: Response) => {
-        const { id } = req.params;
+        const id = Number(req.params.id);
         const result = await bookingService.updateBookingStatus(req.user!.userId, id, req.body);
         successResponse(res, result, `Booking status updated to ${req.body.status}`);
     });

@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { AccountStatus, UserRole } from '../../shared/types/enums';
+import { AccountStatus } from '../../shared/types/enums';
 import prisma from '../../shared/database/prisma';
 import {
     NotFoundError,
@@ -21,17 +21,18 @@ export class UserService {
     /**
      * Get current user profile
      */
-    async getProfile(userId: string) {
+    async getProfile(userId: number) {
         const user = await prisma.user.findUnique({
             where: { id: userId },
             select: {
                 id: true,
                 email: true,
                 phone: true,
-                role: true,
+                isAdmin: true,
+                isOwner: true,
+                isProvider: true,
                 status: true,
-                firstName: true,
-                lastName: true,
+                name: true,
                 avatar: true,
                 dateOfBirth: true,
                 gender: true,
@@ -54,7 +55,7 @@ export class UserService {
     /**
      * Update user profile
      */
-    async updateProfile(userId: string, input: UpdateProfileInput) {
+    async updateProfile(userId: number, input: UpdateProfileInput) {
         const user = await prisma.user.findUnique({ where: { id: userId } });
         if (!user) {
             throw new NotFoundError('User not found');
@@ -70,10 +71,11 @@ export class UserService {
                 id: true,
                 email: true,
                 phone: true,
-                role: true,
+                isAdmin: true,
+                isOwner: true,
+                isProvider: true,
                 status: true,
-                firstName: true,
-                lastName: true,
+                name: true,
                 avatar: true,
                 dateOfBirth: true,
                 gender: true,
@@ -91,7 +93,7 @@ export class UserService {
     /**
      * Change password
      */
-    async changePassword(userId: string, input: ChangePasswordInput) {
+    async changePassword(userId: number, input: ChangePasswordInput) {
         const user = await prisma.user.findUnique({ where: { id: userId } });
         if (!user || !user.passwordHash) {
             throw new NotFoundError('User not found');
@@ -125,7 +127,7 @@ export class UserService {
     /**
      * Submit KYC documents
      */
-    async submitKYC(userId: string, input: KYCSubmitInput) {
+    async submitKYC(userId: number, input: KYCSubmitInput) {
         const user = await prisma.user.findUnique({ where: { id: userId } });
         if (!user) {
             throw new NotFoundError('User not found');
@@ -168,7 +170,7 @@ export class UserService {
     /**
      * Get KYC status
      */
-    async getKYCStatus(userId: string) {
+    async getKYCStatus(userId: number) {
         const user = await prisma.user.findUnique({
             where: { id: userId },
             select: {
@@ -200,15 +202,16 @@ export class UserService {
     /**
      * Get public user profile
      */
-    async getPublicProfile(userId: string) {
+    async getPublicProfile(userId: number) {
         const user = await prisma.user.findUnique({
             where: { id: userId },
             select: {
                 id: true,
-                firstName: true,
-                lastName: true,
+                name: true,
                 avatar: true,
-                role: true,
+                isAdmin: true,
+                isOwner: true,
+                isProvider: true,
                 trustScore: true,
                 aadhaarVerified: true,
                 createdAt: true,
@@ -230,18 +233,20 @@ export class UserService {
      * List users with filters (Admin only)
      */
     async listUsers(query: UserListQuery) {
-        const { page, limit, role, status, search } = query;
+        const { page, limit, isAdmin, isOwner, isProvider, status, search } = query;
         const skip = (page - 1) * limit;
 
-        const where: Record<string, unknown> = {};
-        if (role) where.role = role;
+        const where: any = {};
+        if (isAdmin !== undefined) where.isAdmin = isAdmin;
+        if (isOwner !== undefined) where.isOwner = isOwner;
+        if (isProvider !== undefined) where.isProvider = isProvider;
         if (status) where.status = status;
         if (search) {
             where.OR = [
-                { email: { contains: search, mode: 'insensitive' } },
+                { email: { contains: search } },
                 { phone: { contains: search } },
-                { firstName: { contains: search, mode: 'insensitive' } },
-                { lastName: { contains: search, mode: 'insensitive' } },
+                { name: { contains: search } },
+                { name: { contains: search } },
             ];
         }
 
@@ -255,10 +260,11 @@ export class UserService {
                     id: true,
                     email: true,
                     phone: true,
-                    role: true,
+                    isAdmin: true,
+                    isOwner: true,
+                    isProvider: true,
                     status: true,
-                    firstName: true,
-                    lastName: true,
+                    name: true,
                     trustScore: true,
                     createdAt: true,
                 },
@@ -280,14 +286,14 @@ export class UserService {
     /**
      * Update user status (Admin only)
      */
-    async updateUserStatus(adminId: string, targetUserId: string, input: UpdateUserStatusInput) {
+    async updateUserStatus(adminId: number, targetUserId: number, input: UpdateUserStatusInput) {
         const targetUser = await prisma.user.findUnique({ where: { id: targetUserId } });
         if (!targetUser) {
             throw new NotFoundError('User not found');
         }
 
         // Prevent admin from modifying other admins
-        if (targetUser.role === UserRole.ADMIN) {
+        if (targetUser.isAdmin) {
             throw new ForbiddenError('Cannot modify admin accounts');
         }
 
@@ -320,7 +326,7 @@ export class UserService {
     /**
      * Verify user (Admin only - KYC approval)
      */
-    async verifyUser(adminId: string, targetUserId: string) {
+    async verifyUser(adminId: number, targetUserId: number) {
         const targetUser = await prisma.user.findUnique({ where: { id: targetUserId } });
         if (!targetUser) {
             throw new NotFoundError('User not found');
@@ -346,7 +352,7 @@ export class UserService {
 
     // Helper methods
     private async createAuditLog(
-        userId: string,
+        userId: number,
         action: string,
         resource: string,
         details: Record<string, unknown>

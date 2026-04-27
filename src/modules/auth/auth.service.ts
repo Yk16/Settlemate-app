@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { UserRole, AccountStatus, OTPPurpose } from '../../shared/types/enums';
+import { AccountStatus, OTPPurpose } from '../../shared/types/enums';
 import prisma from '../../shared/database/prisma';
 import { config } from '../../config';
 import {
@@ -29,12 +29,12 @@ export class AuthService {
      * Register a new user with email and password
      */
     async register(input: RegisterInput) {
-        const { email, password, role, firstName, lastName } = input;
+        const { email, password, name, phone } = input;
 
         // Check if user exists
-        const existing = await prisma.user.findUnique({ where: { email } });
+        const existing = await prisma.user.findFirst({ where: { OR: [{ email }, { phone }] } });
         if (existing) {
-            throw new ConflictError('Email already registered');
+            throw new ConflictError('Email or phone already registered');
         }
 
         // Hash password
@@ -44,11 +44,10 @@ export class AuthService {
         const user = await prisma.user.create({
             data: {
                 email,
+                phone,
                 passwordHash,
-                role: role || UserRole.USER,
                 status: AccountStatus.PENDING,
-                firstName,
-                lastName,
+                name,
             },
         });
 
@@ -66,7 +65,7 @@ export class AuthService {
      * Register with phone number (sends OTP)
      */
     async registerWithPhone(input: PhoneRegisterInput) {
-        const { phone, role, firstName, lastName } = input;
+        const { phone, name } = input;
 
         // Check if phone exists
         const existing = await prisma.user.findUnique({ where: { phone } });
@@ -78,10 +77,8 @@ export class AuthService {
         const user = await prisma.user.create({
             data: {
                 phone,
-                role: role || UserRole.USER,
                 status: AccountStatus.PENDING,
-                firstName,
-                lastName,
+                name,
             },
         });
 
@@ -285,7 +282,7 @@ export class AuthService {
     /**
      * Logout - revoke refresh token
      */
-    async logout(userId: string, refreshToken?: string) {
+    async logout(userId: number, refreshToken?: string) {
         if (refreshToken) {
             await prisma.refreshToken.updateMany({
                 where: { userId, token: refreshToken },
@@ -316,12 +313,14 @@ export class AuthService {
     }
 
     // Helper methods
-    private generateTokens(user: { id: string; email?: string | null; phone?: string | null; role: string; status: string }) {
-        const payload: Omit<JWTPayload, 'iat' | 'exp'> = {
+    private generateTokens(user: { id: number; email?: string | null; phone?: string | null; isAdmin: boolean; isOwner: boolean; isProvider: boolean; status: string }) {
+        const payload: JWTPayload = {
             userId: user.id,
             email: user.email || undefined,
             phone: user.phone || undefined,
-            role: user.role as UserRole,
+            isAdmin: user.isAdmin,
+            isOwner: user.isOwner,
+            isProvider: user.isProvider,
             status: user.status as AccountStatus,
         };
 
@@ -336,7 +335,7 @@ export class AuthService {
         return { accessToken, refreshToken };
     }
 
-    private async saveRefreshToken(userId: string, token: string) {
+    private async saveRefreshToken(userId: number, token: string) {
         const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
         await prisma.refreshToken.create({
@@ -352,7 +351,7 @@ export class AuthService {
         return Math.floor(100000 + Math.random() * 900000).toString();
     }
 
-    private async handleFailedLogin(userId: string, currentAttempts: number) {
+    private async handleFailedLogin(userId: number, currentAttempts: number) {
         const attempts = currentAttempts + 1;
         const updateData: { loginAttempts: number; lockedUntil?: Date } = {
             loginAttempts: attempts,
@@ -369,13 +368,14 @@ export class AuthService {
     }
 
     private sanitizeUser(user: {
-        id: string;
+        id: number;
         email?: string | null;
         phone?: string | null;
-        role: string;
+        isAdmin: boolean;
+        isOwner: boolean;
+        isProvider: boolean;
         status: string;
-        firstName?: string | null;
-        lastName?: string | null;
+        name?: string | null;
         avatar?: string | null;
         createdAt: Date;
     }) {
@@ -383,10 +383,11 @@ export class AuthService {
             id: user.id,
             email: user.email,
             phone: user.phone,
-            role: user.role,
+            isAdmin: user.isAdmin,
+            isOwner: user.isOwner,
+            isProvider: user.isProvider,
             status: user.status,
-            firstName: user.firstName,
-            lastName: user.lastName,
+            name: user.name,
             avatar: user.avatar,
             createdAt: user.createdAt,
         };

@@ -3,7 +3,7 @@ import { NotFoundError, ForbiddenError } from '../../shared/errors';
 import { CreateListingInput, BookServiceInput } from './service.schema';
 
 export class MarketplaceService {
-    async createListing(providerId: string, input: CreateListingInput) {
+    async createListing(providerId: number, input: CreateListingInput) {
         const listing = await prisma.serviceProvider.create({
             data: {
                 providerId,
@@ -27,7 +27,7 @@ export class MarketplaceService {
             where,
             include: {
                 provider: {
-                    select: { id: true, firstName: true, email: true },
+                    select: { id: true, name: true, email: true },
                 },
             },
             orderBy: { createdAt: 'desc' },
@@ -39,7 +39,7 @@ export class MarketplaceService {
         }));
     }
 
-    async bookService(userId: string, input: BookServiceInput) {
+    async bookService(userId: number, input: BookServiceInput) {
         const listing = await prisma.serviceProvider.findUnique({
             where: { id: input.listingId },
         });

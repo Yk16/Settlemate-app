@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../../config';
 import { UnauthorizedError, ForbiddenError } from '../errors';
 import { hasPermission, hasAnyPermission } from '../utils/permissions';
-import { UserRole, AccountStatus } from '../types/enums';
+import { AccountStatus } from '../types/enums';
 
 // Extend Express Request to include user
 declare global {
@@ -15,10 +15,12 @@ declare global {
 }
 
 export interface JWTPayload {
-    userId: string;
+    userId: number;
     email?: string;
     phone?: string;
-    role: UserRole;
+    isAdmin: boolean;
+    isOwner: boolean;
+    isProvider: boolean;
     status: AccountStatus;
     iat?: number;
     exp?: number;
@@ -58,23 +60,6 @@ export const authenticate = (req: Request, _res: Response, next: NextFunction): 
 };
 
 /**
- * Middleware to require specific roles
- */
-export const requireRoles = (...roles: UserRole[]) => {
-    return (req: Request, _res: Response, next: NextFunction): void => {
-        if (!req.user) {
-            return next(new UnauthorizedError('Authentication required'));
-        }
-
-        if (!roles.includes(req.user.role)) {
-            return next(new ForbiddenError('Insufficient role permissions'));
-        }
-
-        next();
-    };
-};
-
-/**
  * Middleware to require specific permissions
  */
 export const requirePermissions = (...permissions: string[]) => {
@@ -82,8 +67,14 @@ export const requirePermissions = (...permissions: string[]) => {
         if (!req.user) {
             return next(new UnauthorizedError('Authentication required'));
         }
+        
+        const capabilities = {
+            isAdmin: req.user.isAdmin,
+            isOwner: req.user.isOwner,
+            isProvider: req.user.isProvider
+        };
 
-        if (!hasAnyPermission(req.user.role, permissions)) {
+        if (!hasAnyPermission(capabilities, permissions)) {
             return next(new ForbiddenError('Insufficient permissions'));
         }
 
