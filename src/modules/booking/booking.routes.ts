@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import { bookingController } from './booking.controller';
 import { validateRequest } from '../../shared/middleware/validate.middleware';
-import { authenticate, requireRoles } from '../../shared/middleware/auth.middleware';
-import { UserRole } from '../../shared/types/enums';
+import { authenticate } from '../../shared/middleware/auth.middleware';
 import { createBookingSchema, updateBookingStatusSchema, getBookingSchema } from './booking.schema';
 
 const router = Router();
@@ -10,10 +9,9 @@ const router = Router();
 // Protect all routes with authentication
 router.use(authenticate);
 
-// Create a booking request (ONLY users can request?) Wait, UserRole.USER? Let's allow users to book
+// Create a booking request
 router.post(
     '/',
-    requireRoles(UserRole.USER),
     validateRequest(createBookingSchema),
     bookingController.createBooking
 );
@@ -21,14 +19,16 @@ router.post(
 // Get tenant's requests (My Bookings)
 router.get(
     '/my',
-    requireRoles(UserRole.USER),
     bookingController.getMyBookings
 );
 
 // Get owner's incoming requests
 router.get(
     '/owner/my',
-    requireRoles(UserRole.OWNER),
+    (req, res, next) => {
+        if (!req.user?.isOwner) return res.status(403).json({ success: false, message: 'Provider/Owner access required' });
+        next();
+    },
     bookingController.getOwnerBookings
 );
 

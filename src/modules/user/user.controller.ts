@@ -31,12 +31,12 @@ export class UserController {
     });
 
     /**
-     * POST /api/v1/users/kyc
-     * Submit KYC documents
+     * POST /api/v1/users/upgrade-request
+     * Submit Upgrade documents
      */
-    submitKYC = asyncHandler(async (req: Request, res: Response) => {
+    upgradeRequest = asyncHandler(async (req: Request, res: Response) => {
         const result = await userService.submitKYC(req.user!.userId, req.body);
-        successResponse(res, result, 'KYC submitted');
+        successResponse(res, result, 'Upgrade request submitted');
     });
 
     /**
@@ -53,7 +53,7 @@ export class UserController {
      * Get public user profile
      */
     getPublicProfile = asyncHandler(async (req: Request, res: Response) => {
-        const result = await userService.getPublicProfile(req.params.id);
+        const result = await userService.getPublicProfile(Number(req.params.id));
         successResponse(res, result);
     });
 
@@ -81,7 +81,7 @@ export class UserController {
     updateUserStatus = asyncHandler(async (req: Request, res: Response) => {
         const result = await userService.updateUserStatus(
             req.user!.userId,
-            req.params.id,
+            Number(req.params.id),
             req.body
         );
         successResponse(res, result);
@@ -92,7 +92,7 @@ export class UserController {
      * Verify user (Admin only)
      */
     verifyUser = asyncHandler(async (req: Request, res: Response) => {
-        const result = await userService.verifyUser(req.user!.userId, req.params.id);
+        const result = await userService.verifyUser(req.user!.userId, Number(req.params.id));
         successResponse(res, result);
     });
 }

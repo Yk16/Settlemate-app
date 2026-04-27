@@ -1,24 +1,22 @@
 import { z } from 'zod';
-import { UserRole } from '../../shared/types/enums';
+// Removed UserRole from auth schema
+
 
 // Email/Password Registration
 export const registerSchema = z.object({
+    name: z.string().min(2).max(100),
+    phone: z.string().regex(/^\+?[1-9]\d{9,14}$/, 'Invalid phone number'),
     email: z.string().email('Invalid email format'),
     password: z.string().min(8, 'Password must be at least 8 characters')
         .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
         .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
         .regex(/[0-9]/, 'Password must contain at least one number'),
-    role: z.nativeEnum(UserRole).optional().default(UserRole.USER),
-    firstName: z.string().min(2).max(50).optional(),
-    lastName: z.string().min(2).max(50).optional(),
 });
 
 // Phone Registration
 export const phoneRegisterSchema = z.object({
     phone: z.string().regex(/^\+?[1-9]\d{9,14}$/, 'Invalid phone number'),
-    role: z.nativeEnum(UserRole).optional().default(UserRole.USER),
-    firstName: z.string().min(2).max(50).optional(),
-    lastName: z.string().min(2).max(50).optional(),
+    name: z.string().min(2).max(100).optional(),
 });
 
 // Email/Password Login

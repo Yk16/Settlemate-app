@@ -34,6 +34,22 @@ Content-Type: application/json
 @token = {{login.response.body.data.tokens.accessToken}}
 
 ### ----------------------------------------
+### CAPABILITIES UPGRADE
+### ----------------------------------------
+
+### 2a. Request Upgrade to Owner/Provider
+# This flags the account to be upgraded. Admin must approve.
+POST {{baseUrl}}/users/upgrade-request
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "documentType": "aadhaar",
+    "documentNumber": "123456789012",
+    "documentImage": "https://example.com/doc.jpg"
+}
+
+### ----------------------------------------
 ### HOUSING
 ### ----------------------------------------
 

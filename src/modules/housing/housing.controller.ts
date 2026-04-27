@@ -30,7 +30,7 @@ export class HousingController {
      * Get house details
      */
     getHouse = asyncHandler(async (req: Request, res: Response) => {
-        const { id } = req.params;
+        const id = Number(req.params.id);
         const incrementView = req.user?.userId !== undefined; // Only increment for logged-in users
         const result = await housingService.getHouseById(id, incrementView);
         successResponse(res, result);
@@ -41,7 +41,7 @@ export class HousingController {
      * Update house listing (OWNER only)
      */
     updateHouse = asyncHandler(async (req: Request, res: Response) => {
-        const { id } = req.params;
+        const id = Number(req.params.id);
         const result = await housingService.updateHouse(id, req.user!.userId, req.body);
         successResponse(res, result, 'House listing updated successfully');
     });
@@ -51,7 +51,7 @@ export class HousingController {
      * Delete house listing (OWNER only)
      */
     deleteHouse = asyncHandler(async (req: Request, res: Response) => {
-        const { id } = req.params;
+        const id = Number(req.params.id);
         const result = await housingService.deleteHouse(id, req.user!.userId);
         successResponse(res, result);
     });
@@ -74,7 +74,7 @@ export class HousingController {
      * Record an inquiry (when user contacts owner)
      */
     recordInquiry = asyncHandler(async (req: Request, res: Response) => {
-        const { id } = req.params;
+        const id = Number(req.params.id);
         await housingService.incrementInquiry(id);
         successResponse(res, { message: 'Inquiry recorded' });
     });

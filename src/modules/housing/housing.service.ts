@@ -11,7 +11,7 @@ export class HousingService {
     /**
      * Create a new house listing
      */
-    async createHouse(ownerId: string, input: CreateHouseInput) {
+    async createHouse(ownerId: number, input: CreateHouseInput) {
         const house = await prisma.house.create({
             data: {
                 ownerId,
@@ -42,7 +42,7 @@ export class HousingService {
             },
             include: {
                 owner: {
-                    select: { id: true, firstName: true, lastName: true, avatar: true, trustScore: true },
+                    select: { id: true, name: true, avatar: true, trustScore: true },
                 },
             },
         });
@@ -53,15 +53,14 @@ export class HousingService {
     /**
      * Get house by ID
      */
-    async getHouseById(houseId: string, incrementView: boolean = false) {
+    async getHouseById(houseId: number, incrementView: boolean = false) {
         const house = await prisma.house.findUnique({
             where: { id: houseId },
             include: {
                 owner: {
                     select: {
                         id: true,
-                        firstName: true,
-                        lastName: true,
+                        name: true,
                         avatar: true,
                         trustScore: true,
                         phone: true,
@@ -89,7 +88,7 @@ export class HousingService {
     /**
      * Update house listing
      */
-    async updateHouse(houseId: string, ownerId: string, input: UpdateHouseInput) {
+    async updateHouse(houseId: number, ownerId: number, input: UpdateHouseInput) {
         const house = await prisma.house.findUnique({ where: { id: houseId } });
 
         if (!house) {
@@ -134,7 +133,7 @@ export class HousingService {
             data: updateData,
             include: {
                 owner: {
-                    select: { id: true, firstName: true, lastName: true, avatar: true },
+                    select: { id: true, name: true, avatar: true },
                 },
             },
         });
@@ -145,7 +144,7 @@ export class HousingService {
     /**
      * Delete house listing
      */
-    async deleteHouse(houseId: string, ownerId: string) {
+    async deleteHouse(houseId: number, ownerId: number) {
         const house = await prisma.house.findUnique({ where: { id: houseId } });
 
         if (!house) {
@@ -232,7 +231,7 @@ export class HousingService {
                 orderBy,
                 include: {
                     owner: {
-                        select: { id: true, firstName: true, lastName: true, avatar: true, trustScore: true },
+                        select: { id: true, name: true, avatar: true, trustScore: true },
                     },
                 },
             }),
@@ -253,7 +252,7 @@ export class HousingService {
     /**
      * Get houses owned by a specific owner
      */
-    async getOwnerHouses(ownerId: string, query: HouseListQuery) {
+    async getOwnerHouses(ownerId: number, query: HouseListQuery) {
         const { page, limit, status, sortBy, sortOrder } = query;
         const skip = (page - 1) * limit;
 
@@ -284,7 +283,7 @@ export class HousingService {
     /**
      * Increment inquiry count (when user contacts owner)
      */
-    async incrementInquiry(houseId: string) {
+    async incrementInquiry(houseId: number) {
         await prisma.house.update({
             where: { id: houseId },
             data: { inquiryCount: { increment: 1 } },

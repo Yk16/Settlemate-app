@@ -2,8 +2,7 @@ import { z } from 'zod';
 
 // Update profile
 export const updateProfileSchema = z.object({
-    firstName: z.string().min(2).max(50).optional(),
-    lastName: z.string().min(2).max(50).optional(),
+    name: z.string().min(2).max(50).optional(),
     dateOfBirth: z.string().datetime().optional(),
     gender: z.enum(['male', 'female', 'other', 'prefer_not_to_say']).optional(),
     occupation: z.string().max(100).optional(),
@@ -36,7 +35,9 @@ export const updateUserStatusSchema = z.object({
 export const userListQuerySchema = z.object({
     page: z.coerce.number().min(1).default(1),
     limit: z.coerce.number().min(1).max(100).default(20),
-    role: z.enum(['USER', 'OWNER', 'PROVIDER', 'ADMIN']).optional(),
+    isAdmin: z.boolean().optional(),
+    isOwner: z.boolean().optional(),
+    isProvider: z.boolean().optional(),
     status: z.enum(['PENDING', 'VERIFIED', 'BLOCKED']).optional(),
     search: z.string().optional(),
 });

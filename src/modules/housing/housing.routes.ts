@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { UserRole } from '../../shared/types/enums';
 import { housingController } from './housing.controller';
 import { validate } from '../../shared/middleware/validate.middleware';
-import { authenticate, requireRoles, optionalAuth } from '../../shared/middleware/auth.middleware';
+import { authenticate, optionalAuth } from '../../shared/middleware/auth.middleware';
 import {
     createHouseSchema,
     updateHouseSchema,
@@ -11,6 +10,12 @@ import {
 } from './housing.schema';
 
 const router = Router();
+
+// Custom Owner Check Middleware
+const requireOwner = (req: any, res: any, next: any) => {
+    if (!req.user?.isOwner) return res.status(403).json({ success: false, message: 'Provider/Owner access required' });
+    next();
+};
 
 // ============================================
 // PUBLIC ROUTES (with optional auth)
@@ -39,28 +44,28 @@ router.get('/:id', optionalAuth, validate(houseIdParamSchema, 'params'), housing
  * @desc    Get current owner's listings
  * @access  OWNER only
  */
-router.get('/owner/my', authenticate, requireRoles(UserRole.OWNER), validate(houseListQuerySchema, 'query'), housingController.getMyHouses);
+router.get('/owner/my', authenticate, requireOwner, validate(houseListQuerySchema, 'query'), housingController.getMyHouses);
 
 /**
  * @route   POST /api/v1/houses
  * @desc    Create new house listing
  * @access  OWNER only
  */
-router.post('/', authenticate, requireRoles(UserRole.OWNER), validate(createHouseSchema), housingController.createHouse);
+router.post('/', authenticate, requireOwner, validate(createHouseSchema), housingController.createHouse);
 
 /**
  * @route   PUT /api/v1/houses/:id
  * @desc    Update house listing
  * @access  OWNER only (own listings)
  */
-router.put('/:id', authenticate, requireRoles(UserRole.OWNER), validate(houseIdParamSchema, 'params'), validate(updateHouseSchema), housingController.updateHouse);
+router.put('/:id', authenticate, requireOwner, validate(houseIdParamSchema, 'params'), validate(updateHouseSchema), housingController.updateHouse);
 
 /**
  * @route   DELETE /api/v1/houses/:id
  * @desc    Delete house listing
  * @access  OWNER only (own listings)
  */
-router.delete('/:id', authenticate, requireRoles(UserRole.OWNER), validate(houseIdParamSchema, 'params'), housingController.deleteHouse);
+router.delete('/:id', authenticate, requireOwner, validate(houseIdParamSchema, 'params'), housingController.deleteHouse);
 
 // ============================================
 // USER ROUTES (authenticated)

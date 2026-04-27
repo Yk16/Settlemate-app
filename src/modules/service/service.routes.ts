@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import { serviceController } from './service.controller';
 import { validateRequest } from '../../shared/middleware/validate.middleware';
-import { authenticate, requireRoles } from '../../shared/middleware/auth.middleware';
-import { UserRole } from '../../shared/types/enums';
+import { authenticate } from '../../shared/middleware/auth.middleware';
 import { createListingSchema, bookServiceSchema } from './service.schema';
 
 const router = Router();
@@ -21,10 +20,15 @@ router.post(
 );
 
 // Create a service listing (Provider or Admin only)
-// Note: SettleMate handles providers via UserRole.PROVIDER
+// Note: SettleMate handles providers via isProvider capability
 router.post(
     '/',
-    requireRoles(UserRole.PROVIDER, UserRole.ADMIN),
+    (req, res, next) => {
+        if (!req.user?.isProvider && !req.user?.isAdmin) {
+            return res.status(403).json({ success: false, message: 'Provider/Admin access required' });
+        }
+        next();
+    },
     validateRequest(createListingSchema),
     serviceController.createListing
 );

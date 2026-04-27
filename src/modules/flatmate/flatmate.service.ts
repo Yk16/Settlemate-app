@@ -6,14 +6,13 @@ export class FlatmateService {
     /**
      * Get or create a user's flatmate profile
      */
-    async getProfile(userId: string) {
+    async getProfile(userId: number) {
         let profile = await prisma.flatmateProfile.findUnique({
             where: { userId },
             include: {
                 user: {
                     select: {
-                        firstName: true,
-                        lastName: true,
+                        name: true,
                         gender: true,
                         avatar: true,
                         dateOfBirth: true,
@@ -34,8 +33,7 @@ export class FlatmateService {
                 include: {
                     user: {
                         select: {
-                            firstName: true,
-                            lastName: true,
+                            name: true,
                             gender: true,
                             avatar: true,
                             dateOfBirth: true,
@@ -55,7 +53,7 @@ export class FlatmateService {
     /**
      * Update user's flatmate preferences
      */
-    async updateProfile(userId: string, input: UpdateFlatmateProfileInput) {
+    async updateProfile(userId: number, input: UpdateFlatmateProfileInput) {
         let profile = await prisma.flatmateProfile.findUnique({ where: { userId } });
 
         const dataToUpdate: any = {};
@@ -93,7 +91,7 @@ export class FlatmateService {
     /**
      * Browse potential roommates
      */
-    async searchFlatmates(userId: string, query: SearchFlatmatesQuery) {
+    async searchFlatmates(userId: number, query: SearchFlatmatesQuery) {
         const { minBudget, maxBudget, lifestyle, page = 1, limit = 10 } = query;
         const skip = (page - 1) * limit;
 
@@ -130,8 +128,7 @@ export class FlatmateService {
                     user: {
                         select: {
                             id: true,
-                            firstName: true,
-                            lastName: true,
+                            name: true,
                             avatar: true,
                             gender: true,
                             occupation: true,

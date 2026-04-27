@@ -9,7 +9,7 @@ export class AgreementService {
     /**
      * Create an agreement (DRAFT state) and optionally generate PDF
      */
-    async createAgreement(userId: string, input: CreateAgreementInput) {
+    async createAgreement(userId: number, input: CreateAgreementInput) {
         const { bookingId, rentAmount, depositAmount, startDate, endDate, terms } = input;
 
         // Verify booking
@@ -58,7 +58,7 @@ export class AgreementService {
     /**
      * Get agreement by ID
      */
-    async getAgreement(userId: string, agreementId: string) {
+    async getAgreement(userId: number, agreementId: number) {
         const agreement = await prisma.agreement.findUnique({
             where: { id: agreementId },
         });
@@ -77,7 +77,7 @@ export class AgreementService {
     /**
      * Update Agreement Status (Draft -> Signed -> Active)
      */
-    async updateStatus(userId: string, agreementId: string, status: string) {
+    async updateStatus(userId: number, agreementId: number, status: string) {
         const agreement = await prisma.agreement.findUnique({ where: { id: agreementId } });
 
         if (!agreement) {
@@ -97,7 +97,7 @@ export class AgreementService {
         });
     }
 
-    private generatePDF(agreementId: string, booking: any, input: CreateAgreementInput): string {
+    private generatePDF(agreementId: number, booking: any, input: CreateAgreementInput): string {
         const uploadDir = path.join(process.cwd(), 'uploads', 'agreements');
         if (!fs.existsSync(uploadDir)) {
             fs.mkdirSync(uploadDir, { recursive: true });
@@ -111,7 +111,7 @@ export class AgreementService {
 
         doc.fontSize(20).text('Rental Agreement', { align: 'center' }).moveDown();
         doc.fontSize(12).text(`Property: ${booking.house.title}, ${booking.house.addressLine1}, ${booking.house.city}`);
-        doc.text(`Tenant: ${booking.user.firstName || ''} ${booking.user.lastName || ''} (${booking.user.email})`);
+        doc.text(`Tenant: ${booking.user.name || ''} ${booking.user.name || ''} (${booking.user.email})`);
         doc.text(`Monthly Rent: Rs. ${input.rentAmount}`);
         doc.text(`Security Deposit: Rs. ${input.depositAmount}`);
         doc.text(`Start Date: ${new Date(input.startDate).toDateString()}`);

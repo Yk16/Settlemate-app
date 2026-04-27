@@ -9,13 +9,13 @@ export class AgreementController {
     });
 
     getAgreement = asyncHandler(async (req: Request, res: Response) => {
-        const { id } = req.params;
+        const id = Number(req.params.id);
         const result = await agreementService.getAgreement(req.user!.userId, id);
         successResponse(res, result);
     });
 
     updateStatus = asyncHandler(async (req: Request, res: Response) => {
-        const { id } = req.params;
+        const id = Number(req.params.id);
         const result = await agreementService.updateStatus(req.user!.userId, id, req.body.status);
         successResponse(res, result, `Agreement status updated to ${req.body.status}`);
     });

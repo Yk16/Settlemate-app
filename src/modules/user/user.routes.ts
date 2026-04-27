@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { userController } from './user.controller';
-import { validate } from '../../shared/middleware/validate.middleware';
-import { authenticate, requireRoles } from '../../shared/middleware/auth.middleware';
+import { validateRequest } from '../../shared/middleware/validate.middleware';
+import { authenticate } from '../../shared/middleware/auth.middleware';
 import {
     updateProfileSchema,
     changePasswordSchema,
@@ -28,21 +28,21 @@ router.get('/me', authenticate, userController.getProfile);
  * @desc    Update current user profile
  * @access  Private
  */
-router.put('/me', authenticate, validate(updateProfileSchema), userController.updateProfile);
+router.put('/me', authenticate, validateRequest({ body: updateProfileSchema }), userController.updateProfile);
 
 /**
  * @route   POST /api/v1/users/me/password
  * @desc    Change password
  * @access  Private
  */
-router.post('/me/password', authenticate, validate(changePasswordSchema), userController.changePassword);
+router.post('/me/password', authenticate, validateRequest({ body: changePasswordSchema }), userController.changePassword);
 
 /**
- * @route   POST /api/v1/users/kyc
- * @desc    Submit KYC documents
+ * @route   POST /api/v1/users/upgrade-request
+ * @desc    Request privileges (Owner, Provider) after KYC
  * @access  Private
  */
-router.post('/kyc', authenticate, validate(kycSubmitSchema), userController.submitKYC);
+router.post('/upgrade-request', authenticate, validateRequest({ body: kycSubmitSchema }), userController.upgradeRequest);
 
 /**
  * @route   GET /api/v1/users/kyc/status
