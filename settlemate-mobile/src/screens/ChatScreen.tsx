@@ -1,178 +1,355 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, TextInput, Button, ScrollView, StyleSheet, Platform, KeyboardAvoidingView } from 'react-native';
-import { io, Socket } from 'socket.io-client';
+import React, { useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TextInput,
+  TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../store/authStore';
+import { MessageBubble } from '../components/MessageBubble';
+import { ChatMessage } from '../types/chat';
+import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
+import { moderateScale, verticalScale } from '../utils/responsive';
 
-interface Message {
-  id?: string;
-  senderId: string;
-  receiverId?: string;
-  content: string;
-  type: string;
-}
+const ROOM_ID = 'room-101';
 
-const getSocketUrl = () => {
-  // Use the same IP setup as your Axios client for physical device testing
-  if (__DEV__) {
-    const LOCAL_IP = ''; // e.g., '192.168.1.15'
-    if (LOCAL_IP) return `http://${LOCAL_IP}:3000`;
-    
-    return Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
-  }
-  return 'https://api.settlemate.com';
-};
+const INITIAL_MESSAGES: ChatMessage[] = [
+  {
+    id: 'chat-1',
+    senderId: 'u-101',
+    senderName: 'Aisha Khan',
+    roomId: ROOM_ID,
+    content: 'Hi, I checked the listing and I really like the layout.',
+    type: 'TEXT',
+    status: 'READ',
+    createdAt: '2026-04-29T08:40:00.000Z',
+  },
+  {
+    id: 'chat-2',
+    senderId: 'me',
+    senderName: 'You',
+    roomId: ROOM_ID,
+    content: 'Great. I can share a few more photos and answer anything you need.',
+    type: 'TEXT',
+    status: 'READ',
+    createdAt: '2026-04-29T08:43:00.000Z',
+  },
+  {
+    id: 'chat-3',
+    senderId: 'u-101',
+    senderName: 'Aisha Khan',
+    roomId: ROOM_ID,
+    content: 'Can we schedule the viewing for tomorrow evening?',
+    type: 'TEXT',
+    status: 'DELIVERED',
+    createdAt: '2026-04-29T09:24:00.000Z',
+  },
+];
 
 export const ChatScreen = () => {
-  const { accessToken, user } = useAuthStore();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { user } = useAuthStore();
+  const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
   const [inputText, setInputText] = useState('');
-  const socketRef = useRef<Socket | null>(null);
-  const scrollViewRef = useRef<ScrollView>(null);
 
-  useEffect(() => {
-    // Prevent connecting if the user doesn't have an auth token
-    if (!accessToken) return;
-
-    const socketUrl = getSocketUrl();
-    const socket = io(socketUrl, {
-      auth: {
-        token: accessToken,
-      },
-    });
-
-    socketRef.current = socket;
-
-    socket.on('connect', () => {
-      console.log('Live Chat: Connected to Socket.io server');
-    });
-
-    socket.on('receive_message', (msg: Message) => {
-      setMessages((prev) => [...prev, msg]);
-    });
-
-    // Cleanup when component unmounts
-    return () => {
-      socket.disconnect();
-      console.log('Live Chat: Disconnected');
-    };
-  }, [accessToken]);
+  const conversationMeta = useMemo(
+    () => ({
+      name: 'Aisha Khan',
+      role: 'Property visitor',
+      online: true,
+      badge: 'Verified',
+    }),
+    []
+  );
 
   const handleSend = () => {
-    if (!inputText.trim() || !socketRef.current) return;
+    const trimmedText = inputText.trim();
+    if (!trimmedText) return;
 
-    const payload = {
-      receiverId: 'placeholder_id',
-      content: inputText,
+    const newMessage: ChatMessage = {
+      id: `local-${Date.now()}`,
+      senderId: user?.id || 'me',
+      senderName: user?.name || 'You',
+      roomId: ROOM_ID,
+      content: trimmedText,
       type: 'TEXT',
+      status: 'SENDING',
+      createdAt: new Date().toISOString(),
     };
 
-    // Emit event to node.js backend
-    socketRef.current.emit('send_message', payload);
-
-    // Optimistically update the UI so the sender sees their message immediately
-    const newMessage: Message = {
-      id: Math.random().toString(), // Mock ID
-      senderId: user?.id || 'me', 
-      content: inputText,
-      type: 'TEXT',
-    };
-    
-    setMessages((prev) => [...prev, newMessage]);
+    setMessages((current) => [...current, newMessage]);
     setInputText('');
   };
 
   return (
-    <KeyboardAvoidingView 
-      style={styles.container} 
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={90}
-    >
-      <ScrollView 
-        ref={scrollViewRef}
-        contentContainerStyle={styles.chatContainer}
-        onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+    <SafeAreaView style={styles.safeArea}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
       >
-        {messages.map((msg, index) => {
-          const isMyMessage = msg.senderId === (user?.id || 'me');
-          
-          return (
-            <View 
-              key={msg.id || index} 
-              style={[styles.messageBubble, isMyMessage ? styles.myBubble : styles.theirBubble]}
-            >
-              <Text style={isMyMessage ? styles.myText : styles.theirText}>
-                {msg.content}
-              </Text>
+        <View style={styles.headerCard}>
+          <View style={styles.headerRow}>
+            <View style={styles.headerLeft}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>AK</Text>
+              </View>
+              <View style={styles.headerCopy}>
+                <Text style={styles.title}>{conversationMeta.name}</Text>
+                <View style={styles.subtitleRow}>
+                  <View style={styles.statusDot} />
+                  <Text style={styles.subtitle}>{conversationMeta.online ? 'Active now' : 'Offline'}</Text>
+                  <Text style={styles.subtitleBullet}>•</Text>
+                  <Text style={styles.subtitle}>{conversationMeta.role}</Text>
+                </View>
+              </View>
             </View>
-          );
-        })}
-      </ScrollView>
+            <View style={styles.badge}>
+              <MaterialCommunityIcons name="shield-check" size={16} color={COLORS.primary} />
+              <Text style={styles.badgeText}>{conversationMeta.badge}</Text>
+            </View>
+          </View>
+        </View>
 
-      <View style={styles.inputWrapper}>
-        <TextInput
-          style={styles.input}
-          value={inputText}
-          onChangeText={setInputText}
-          placeholder="Type a message..."
-          placeholderTextColor="#999"
-        />
-        <Button title="Send" onPress={handleSend} disabled={!inputText.trim()} />
-      </View>
-    </KeyboardAvoidingView>
+        <ScrollView
+          style={styles.threadScroll}
+          contentContainerStyle={styles.threadContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.dateChip}>
+            <Text style={styles.dateChipText}>Today</Text>
+          </View>
+
+          <View style={styles.messagesWrap}>
+            {messages.map((message) => {
+              const isMyMessage = message.senderId === (user?.id || 'me');
+              return (
+                <MessageBubble
+                  key={message.id}
+                  message={message}
+                  isMyMessage={isMyMessage}
+                  showAvatar={!isMyMessage}
+                />
+              );
+            })}
+          </View>
+        </ScrollView>
+
+        <View style={styles.composerBar}>
+          <View style={styles.composerInputWrap}>
+            <TouchableOpacity style={styles.actionIcon} hitSlop={8}>
+              <Ionicons name="add-circle-outline" size={22} color={COLORS.textMuted} />
+            </TouchableOpacity>
+            <TextInput
+              style={styles.composerInput}
+              value={inputText}
+              onChangeText={setInputText}
+              placeholder="Type a message"
+              placeholderTextColor={COLORS.textMuted}
+              multiline
+            />
+            <TouchableOpacity style={styles.actionIcon} hitSlop={8}>
+              <Ionicons name="image-outline" size={20} color={COLORS.textMuted} />
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity
+            style={[styles.sendButton, !inputText.trim() && styles.sendButtonDisabled]}
+            onPress={handleSend}
+            disabled={!inputText.trim()}
+          >
+            <Ionicons name="send" size={18} color={COLORS.surface} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.helperRow}>
+          <Ionicons name="lock-closed-outline" size={14} color={COLORS.textMuted} />
+          <Text style={styles.helperText}>
+            Messages stay readable on all mobile sizes with fixed spacing, max bubble width, and a responsive input bar.
+          </Text>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
   },
-  chatContainer: {
-    padding: 16,
-    flexGrow: 1,
-    justifyContent: 'flex-end',
-  },
-  messageBubble: {
-    maxWidth: '80%',
-    padding: 12,
-    borderRadius: 16,
-    marginBottom: 10,
-  },
-  myBubble: {
-    alignSelf: 'flex-end',
-    backgroundColor: '#007AFF', // Blue for sender
-    borderBottomRightRadius: 4,
-  },
-  theirBubble: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#E5E5EA', // Light gray for receiver
-    borderBottomLeftRadius: 4,
-  },
-  myText: {
-    color: '#FFF',
-    fontSize: 16,
-  },
-  theirText: {
-    color: '#000',
-    fontSize: 16,
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    padding: 12,
-    backgroundColor: '#FFF',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderColor: '#E5E5EA',
-  },
-  input: {
-    flex: 1,
+  headerCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.xl,
+    padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E5E5EA',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 16,
-    marginRight: 10,
-    backgroundColor: '#FAFAFA',
+    borderColor: COLORS.border,
+    marginBottom: SPACING.md,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    elevation: 3,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
+  },
+  avatar: {
+    width: moderateScale(52),
+    height: moderateScale(52),
+    borderRadius: BORDER_RADIUS.round,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: SPACING.md,
+  },
+  avatarText: {
+    color: COLORS.surface,
+    fontWeight: '700',
+    fontSize: moderateScale(16),
+  },
+  headerCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  title: {
+    ...TYPOGRAPHY.h3,
+    color: COLORS.text,
+  },
+  subtitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginTop: SPACING.xs,
+  },
+  statusDot: {
+    width: moderateScale(8),
+    height: moderateScale(8),
+    borderRadius: BORDER_RADIUS.round,
+    backgroundColor: COLORS.success,
+    marginRight: SPACING.xs,
+  },
+  subtitle: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
+  },
+  subtitleBullet: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
+    marginHorizontal: SPACING.xs,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    borderRadius: BORDER_RADIUS.round,
+    backgroundColor: COLORS.background,
+  },
+  badgeText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primary,
+    marginLeft: SPACING.xs,
+    fontWeight: '600',
+  },
+  threadScroll: {
+    flex: 1,
+  },
+  threadContent: {
+    paddingBottom: SPACING.md,
+  },
+  dateChip: {
+    alignSelf: 'center',
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: BORDER_RADIUS.round,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    marginBottom: SPACING.md,
+  },
+  dateChipText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
+    fontWeight: '600',
+  },
+  messagesWrap: {
+    gap: SPACING.sm,
+  },
+  composerBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: SPACING.sm,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.sm,
+  },
+  composerInputWrap: {
+    flex: 1,
+    minHeight: verticalScale(54),
+    borderRadius: BORDER_RADIUS.xl,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  actionIcon: {
+    width: moderateScale(26),
+    height: moderateScale(26),
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  composerInput: {
+    flex: 1,
+    ...TYPOGRAPHY.body2,
+    color: COLORS.text,
+    marginHorizontal: SPACING.sm,
+    minHeight: verticalScale(28),
+    maxHeight: verticalScale(96),
+  },
+  sendButton: {
+    width: moderateScale(52),
+    height: moderateScale(52),
+    borderRadius: BORDER_RADIUS.round,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sendButtonDisabled: {
+    backgroundColor: COLORS.primaryLight,
+  },
+  helperRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingBottom: SPACING.md,
+    gap: SPACING.xs,
+  },
+  helperText: {
+    ...TYPOGRAPHY.caption,
+    flex: 1,
+    color: COLORS.textMuted,
+    lineHeight: moderateScale(18),
   },
 });

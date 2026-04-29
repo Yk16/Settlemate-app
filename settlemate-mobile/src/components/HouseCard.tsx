@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { House } from '../types/housing';
+import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
+import { verticalScale } from '../utils/responsive';
 
 interface HouseCardProps {
   house: House;
@@ -9,7 +11,7 @@ interface HouseCardProps {
 
 export const HouseCard = ({ house, onPress }: HouseCardProps) => {
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress}>
+    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.8}>
       <Image 
         source={{ uri: house.images?.[0] || 'https://via.placeholder.com/400x250?text=No+Image+Available' }} 
         style={styles.image} 
@@ -30,45 +32,43 @@ export const HouseCard = ({ house, onPress }: HouseCardProps) => {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    marginBottom: 16,
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.lg,
+    marginBottom: SPACING.md,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
     elevation: 3,
     overflow: 'hidden',
   },
   image: {
     width: '100%',
-    height: 200,
-    backgroundColor: '#e1e4e8',
+    height: verticalScale(180),
+    backgroundColor: COLORS.border,
   },
   content: {
-    padding: 16,
+    padding: SPACING.md,
   },
   price: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#2ecc71',
-    marginBottom: 4,
+    ...TYPOGRAPHY.h2,
+    color: COLORS.primary,
+    marginBottom: SPACING.xs,
   },
   period: {
-    fontSize: 14,
-    color: '#666',
-    fontWeight: 'normal',
+    ...TYPOGRAPHY.body2,
+    color: COLORS.textMuted,
+    fontWeight: '400',
   },
   title: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-    color: '#333',
+    ...TYPOGRAPHY.h3,
+    color: COLORS.text,
+    marginBottom: SPACING.xs,
   },
   location: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 12,
+    ...TYPOGRAPHY.body2,
+    color: COLORS.textMuted,
+    marginBottom: SPACING.md,
   },
   footer: {
     flexDirection: 'row',
@@ -76,16 +76,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   tag: {
-    backgroundColor: '#f0f0f0',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    fontSize: 12,
-    color: '#555',
+    backgroundColor: COLORS.background,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    borderRadius: BORDER_RADIUS.md,
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
     fontWeight: '500',
   },
   deposit: {
-    fontSize: 12,
-    color: '#888',
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
   }
 });
