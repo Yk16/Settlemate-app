@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, SafeAreaView } from 'react-native';
 import { useAuthStore } from '../store/authStore';
 import apiClient from '../api/client';
+import { Button } from '../components/ui/Button';
 
 export const LoginScreen = ({ navigation }: any) => {
   const { login } = useAuthStore();
@@ -19,7 +20,7 @@ export const LoginScreen = ({ navigation }: any) => {
     try {
       setIsLoading(true);
       const response = await apiClient.post('/auth/login', {
-        email: email.toLowerCase(),
+        email: email.trim().toLowerCase(),
         password,
       });
 
@@ -79,17 +80,13 @@ export const LoginScreen = ({ navigation }: any) => {
             <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity 
-            style={[styles.loginButton, isLoading && styles.loginButtonDisabled]} 
+          <Button 
+            title="Sign In"
             onPress={handleLogin} 
+            isLoading={isLoading}
             disabled={isLoading}
-          >
-            {isLoading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.loginButtonText}>Sign In</Text>
-            )}
-          </TouchableOpacity>
+            style={{ marginTop: 8 }}
+          />
         </View>
 
         <View style={styles.footer}>
@@ -158,27 +155,6 @@ const styles = StyleSheet.create({
     color: '#4f46e5',
     fontSize: 14,
     fontWeight: '600',
-  },
-  loginButton: {
-    backgroundColor: '#4f46e5',
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    shadowColor: '#4f46e5',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  loginButtonDisabled: {
-    backgroundColor: '#818cf8',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  loginButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '700',
   },
   footer: {
     flexDirection: 'row',

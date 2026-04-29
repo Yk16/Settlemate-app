@@ -3,6 +3,7 @@ import { View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator,
 import { useAuthStore } from '../store/authStore';
 import apiClient from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
+import { Button } from '../components/ui/Button';
 
 export const RegisterScreen = ({ navigation }: any) => {
   const { login } = useAuthStore();
@@ -22,10 +23,10 @@ export const RegisterScreen = ({ navigation }: any) => {
     try {
       setIsLoading(true);
       const response = await apiClient.post('/auth/register', {
-        name,
-        email: email.toLowerCase(),
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
         password,
-        phone,
+        phone: phone.trim(),
       });
 
       const data = response.data?.data;
@@ -117,17 +118,13 @@ export const RegisterScreen = ({ navigation }: any) => {
               />
             </View>
 
-            <TouchableOpacity 
-              style={[styles.registerButton, isLoading && styles.registerButtonDisabled]} 
-              onPress={handleRegister} 
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <ActivityIndicator color="#ffffff" />
-              ) : (
-                <Text style={styles.registerButtonText}>Register Now</Text>
-              )}
-            </TouchableOpacity>
+          <Button 
+            title="Register Now"
+            onPress={handleRegister} 
+            isLoading={isLoading}
+            disabled={isLoading}
+            style={{ marginTop: 8 }}
+          />
           </View>
 
           <View style={styles.footer}>
@@ -200,28 +197,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 16,
     color: '#111827',
-  },
-  registerButton: {
-    backgroundColor: '#4f46e5',
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    shadowColor: '#4f46e5',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
-    marginTop: 8,
-  },
-  registerButtonDisabled: {
-    backgroundColor: '#818cf8',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  registerButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '700',
   },
   footer: {
     flexDirection: 'row',
