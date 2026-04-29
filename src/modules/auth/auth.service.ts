@@ -243,19 +243,10 @@ export class AuthService {
      * Refresh access token
      */
     async refreshToken(refreshToken: string) {
-        // Verify refresh token
-        let payload: JWTPayload;
-        try {
-            payload = jwt.verify(refreshToken, config.jwt.refreshSecret) as JWTPayload;
-        } catch {
-            throw new UnauthorizedError('Invalid refresh token');
-        }
-
         // Check if token exists and is valid
         const storedToken = await prisma.refreshToken.findFirst({
             where: {
                 token: refreshToken,
-                userId: payload.userId,
                 revokedAt: null,
                 expiresAt: { gte: new Date() },
             },
@@ -314,7 +305,8 @@ export class AuthService {
 
     // Helper methods
     private generateTokens(user: { id: number; email?: string | null; phone?: string | null; isAdmin: boolean; isOwner: boolean; isProvider: boolean; status: string }) {
-        const payload: JWTPayload = {
+        const crypto = require('crypto');
+        const payload: JWTPayload & { jti?: string } = {
             userId: user.id,
             email: user.email || undefined,
             phone: user.phone || undefined,
@@ -322,15 +314,14 @@ export class AuthService {
             isOwner: user.isOwner,
             isProvider: user.isProvider,
             status: user.status as AccountStatus,
+            jti: crypto.randomUUID()
         };
 
         const accessToken = jwt.sign(payload, config.jwt.accessSecret, {
             expiresIn: config.jwt.accessExpiresIn as any,
         });
 
-        const refreshToken = jwt.sign(payload, config.jwt.refreshSecret, {
-            expiresIn: config.jwt.refreshExpiresIn as any,
-        });
+        const refreshToken = crypto.randomBytes(64).toString('hex');
 
         return { accessToken, refreshToken };
     }
