@@ -1,3 +1,5 @@
+import { moderateScale } from '../utils/responsive';
+
 export const COLORS = {
   primary: '#4F46E5', // Indigo
   primaryLight: '#818CF8',
@@ -17,27 +19,28 @@ export const COLORS = {
 };
 
 export const SPACING = {
-  xs: 4,
-  sm: 8,
-  md: 16,
-  lg: 24,
-  xl: 32,
-  xxl: 48,
+  xs: moderateScale(4),
+  sm: moderateScale(8),
+  md: moderateScale(16),
+  lg: moderateScale(24),
+  xl: moderateScale(32),
+  xxl: moderateScale(48),
 };
 
 export const BORDER_RADIUS = {
-  sm: 4,
-  md: 8,
-  lg: 12,
-  xl: 16,
+  sm: moderateScale(4),
+  md: moderateScale(8),
+  lg: moderateScale(12),
+  xl: moderateScale(16),
   round: 9999,
 };
 
 export const TYPOGRAPHY = {
-  h1: { fontSize: 32, fontWeight: '700' as const },
-  h2: { fontSize: 24, fontWeight: '600' as const },
-  h3: { fontSize: 20, fontWeight: '600' as const },
-  body1: { fontSize: 16, fontWeight: '400' as const },
-  body2: { fontSize: 14, fontWeight: '400' as const },
-  caption: { fontSize: 12, fontWeight: '400' as const },
+  h1: { fontSize: moderateScale(32), fontWeight: '700' as const },
+  h2: { fontSize: moderateScale(24), fontWeight: '600' as const },
+  h3: { fontSize: moderateScale(20), fontWeight: '600' as const },
+  h4: { fontSize: moderateScale(16), fontWeight: '600' as const },
+  body1: { fontSize: moderateScale(16), fontWeight: '400' as const },
+  body2: { fontSize: moderateScale(14), fontWeight: '400' as const },
+  caption: { fontSize: moderateScale(12), fontWeight: '400' as const },
 };
