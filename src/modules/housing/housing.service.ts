@@ -4,7 +4,7 @@ import prisma from '../../shared/database/prisma';
 import { NotFoundError, ForbiddenError } from '../../shared/errors';
 import { CreateHouseInput, UpdateHouseInput, HouseListQuery } from './housing.schema';
 
-// SQLite stores arrays as JSON strings
+// Arrays are stored as JSON strings in the database
 const toJson = (arr: string[]) => JSON.stringify(arr);
 
 export class HousingService {

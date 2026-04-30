@@ -2,23 +2,15 @@ import axios from 'axios';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+const BACKEND_PORT = 3000;
+
 const getBaseUrl = () => {
-  // Handle Android emulator and iOS simulator localhost mapping
+  const DEV_HOST_IP = '10.142.182.24';
+
   if (__DEV__) {
-    // ⚠️ IMPORTANT: If testing on a PHYSICAL phone via Expo Go, 
-    // replace this with your computer's actual Wi-Fi IPv4 address!
-    // Example: const LOCAL_IP = '192.168.1.15';
-    const LOCAL_IP = '10.202.33.24'; 
-
-    if (LOCAL_IP) {
-      return `http://${LOCAL_IP}:3000/api/v1`;
-    }
-
-    // Fallback for Emulators/Simulators
-    return Platform.OS === 'android'
-      ? 'http://10.0.2.2:3000/api/v1'
-      : 'http://localhost:3000/api/v1';
+    return `http://${DEV_HOST_IP}:${BACKEND_PORT}/api/v1`;
   }
+
   return 'https://api.settlemate.com/v1'; // Production URL
 };
 

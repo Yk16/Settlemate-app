@@ -7,11 +7,12 @@ import { COLORS } from '../theme/colors';
 // Screens
 import { HomeScreen } from '../screens/HomeScreen';
 import { ServicesScreen } from '../screens/ServicesScreen';
-import { ChatListScreen } from '../screens/ChatListScreen';
-import { ProfileScreen } from '../screens/ProfileScreen';
+import { ChatNavigator } from './ChatNavigator';
+import { ProfileNavigator } from './ProfileNavigator';
 import { MyPropertiesScreen } from '../screens/MyPropertiesScreen';
 import { MyListingsScreen } from '../screens/MyListingsScreen';
 import { UpgradeRequestScreen } from '../screens/UpgradeRequestScreen';
+import { AdminUsersScreen } from '../screens/AdminUsersScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -57,8 +58,13 @@ export const MainTabNavigator = () => {
       )}
 
       {/* More Universal Tabs */}
-      <Tab.Screen name="Chat" component={ChatListScreen} options={{ headerShown: false }} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen name="Chat" component={ChatNavigator} options={{ headerShown: false }} />
+      <Tab.Screen name="Profile" component={ProfileNavigator} options={{ headerShown: false }} />
+
+      {/* Admin tab visible only to admins */}
+      {user?.isAdmin && (
+        <Tab.Screen name="Admin" component={AdminUsersScreen} options={{ title: 'Admin' }} />
+      )}
 
       {/* Hidden Screens (Navigable but no tab button) */}
       <Tab.Screen 

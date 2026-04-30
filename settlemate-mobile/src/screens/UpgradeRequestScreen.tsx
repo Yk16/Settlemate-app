@@ -5,6 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigation } from '@react-navigation/native';
 import apiClient from '../api/client';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuthStore } from '../store/authStore';
 
 const upgradeSchema = z.object({
   documentType: z.enum(['aadhaar', 'pan'], { message: 'Please select a document type' }),
@@ -33,6 +35,16 @@ export const UpgradeRequestScreen = () => {
     setIsLoading(true);
     try {
       await apiClient.post('/users/upgrade-request', data);
+      // Refresh profile in app state so KYC flags/status are up-to-date
+      try {
+        const profileRes = await apiClient.get('/users/me');
+        const profile = profileRes.data;
+        await AsyncStorage.setItem('user', JSON.stringify(profile));
+        // Restore session from storage to update Zustand state
+        await useAuthStore.getState().restoreSession();
+      } catch (e) {
+        console.warn('Failed to refresh profile after upgrade request', e);
+      }
       Alert.alert(
         'Success',
         'Upgrade request submitted to Admin.',

@@ -106,12 +106,11 @@ export class FlatmateService {
             if (maxBudget) where.budget.lte = maxBudget;
         }
 
-        // lifestyle filter is an array string in SQLite, we might just use LIKE for simplicity
+        // lifestyle filter is stored as a JSON string, so we match on serialized values
         if (lifestyle) {
             const traits = lifestyle.split(',').map(t => t.trim());
             if (traits.length > 0) {
-                // SQLite JSON matching is tricky, using simple matching across conditions
-                // e.g. at least one trait matched
+                // Match any trait inside the serialized JSON string
                 where.OR = traits.map(trait => ({
                     lifestyle: { contains: `"${trait}"` }
                 }));

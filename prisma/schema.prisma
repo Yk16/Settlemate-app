@@ -1,4 +1,4 @@
-// Prisma schema for SettleMate - SQLite version
+// Prisma schema for SettleMate - MySQL version
 
 generator client {
   provider = "prisma-client-js"
@@ -10,8 +10,7 @@ datasource db {
 }
 
 // ============================================
-// NOTE: SQLite does not support enums.
-// Enum values are stored as plain strings.
+// NOTE: This schema stores several status and type fields as plain strings.
 // Valid values are documented in comments.
 // ============================================
 

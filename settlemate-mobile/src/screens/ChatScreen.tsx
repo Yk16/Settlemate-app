@@ -10,61 +10,46 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { RouteProp, useRoute } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../store/authStore';
 import { MessageBubble } from '../components/MessageBubble';
 import { ChatMessage } from '../types/chat';
 import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
 import { moderateScale, verticalScale } from '../utils/responsive';
+import { CHAT_CONVERSATIONS, CHAT_MESSAGES } from '../data/chatData';
 
-const ROOM_ID = 'room-101';
+type ChatThreadRouteParams = {
+  ChatThread: {
+    roomId: string;
+  };
+};
 
-const INITIAL_MESSAGES: ChatMessage[] = [
-  {
-    id: 'chat-1',
-    senderId: 'u-101',
-    senderName: 'Aisha Khan',
-    roomId: ROOM_ID,
-    content: 'Hi, I checked the listing and I really like the layout.',
-    type: 'TEXT',
-    status: 'READ',
-    createdAt: '2026-04-29T08:40:00.000Z',
-  },
-  {
-    id: 'chat-2',
-    senderId: 'me',
-    senderName: 'You',
-    roomId: ROOM_ID,
-    content: 'Great. I can share a few more photos and answer anything you need.',
-    type: 'TEXT',
-    status: 'READ',
-    createdAt: '2026-04-29T08:43:00.000Z',
-  },
-  {
-    id: 'chat-3',
-    senderId: 'u-101',
-    senderName: 'Aisha Khan',
-    roomId: ROOM_ID,
-    content: 'Can we schedule the viewing for tomorrow evening?',
-    type: 'TEXT',
-    status: 'DELIVERED',
-    createdAt: '2026-04-29T09:24:00.000Z',
-  },
-];
+const getInitials = (name: string) =>
+  name
+    .split(' ')
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
 
 export const ChatScreen = () => {
   const { user } = useAuthStore();
-  const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
+  const route = useRoute<RouteProp<ChatThreadRouteParams, 'ChatThread'>>();
+  const roomId = route.params?.roomId || CHAT_CONVERSATIONS[0].roomId;
+  const conversation = CHAT_CONVERSATIONS.find((item) => item.roomId === roomId) || CHAT_CONVERSATIONS[0];
+  const [messages, setMessages] = useState<ChatMessage[]>(CHAT_MESSAGES[roomId] || []);
   const [inputText, setInputText] = useState('');
 
   const conversationMeta = useMemo(
     () => ({
-      name: 'Aisha Khan',
-      role: 'Property visitor',
-      online: true,
-      badge: 'Verified',
+      name: conversation.participantName,
+      role: conversation.type === 'SUPPORT' ? 'Support' : 'Property visitor',
+      online: !!conversation.isOnline,
+      badge: conversation.type === 'SUPPORT' ? 'Support' : 'Verified',
+      initials: getInitials(conversation.participantName),
     }),
-    []
+    [conversation]
   );
 
   const handleSend = () => {
@@ -75,7 +60,7 @@ export const ChatScreen = () => {
       id: `local-${Date.now()}`,
       senderId: user?.id || 'me',
       senderName: user?.name || 'You',
-      roomId: ROOM_ID,
+      roomId,
       content: trimmedText,
       type: 'TEXT',
       status: 'SENDING',
@@ -93,26 +78,24 @@ export const ChatScreen = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
       >
-        <View style={styles.headerCard}>
-          <View style={styles.headerRow}>
-            <View style={styles.headerLeft}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>AK</Text>
-              </View>
-              <View style={styles.headerCopy}>
-                <Text style={styles.title}>{conversationMeta.name}</Text>
-                <View style={styles.subtitleRow}>
-                  <View style={styles.statusDot} />
-                  <Text style={styles.subtitle}>{conversationMeta.online ? 'Active now' : 'Offline'}</Text>
-                  <Text style={styles.subtitleBullet}>•</Text>
-                  <Text style={styles.subtitle}>{conversationMeta.role}</Text>
-                </View>
+        <View style={styles.headerBar}>
+          <View style={styles.headerLeft}>
+            <View style={[styles.avatar, conversation.type === 'SUPPORT' && styles.supportAvatar]}>
+              <Text style={styles.avatarText}>{conversationMeta.initials}</Text>
+            </View>
+            <View style={styles.headerCopy}>
+              <Text style={styles.title} numberOfLines={1}>{conversationMeta.name}</Text>
+              <View style={styles.subtitleRow}>
+                <View style={styles.statusDot} />
+                <Text style={styles.subtitle}>{conversationMeta.online ? 'Active now' : 'Offline'}</Text>
+                <Text style={styles.subtitleBullet}>•</Text>
+                <Text style={styles.subtitle}>{conversationMeta.role}</Text>
               </View>
             </View>
-            <View style={styles.badge}>
-              <MaterialCommunityIcons name="shield-check" size={16} color={COLORS.primary} />
-              <Text style={styles.badgeText}>{conversationMeta.badge}</Text>
-            </View>
+          </View>
+          <View style={styles.badge}>
+            <MaterialCommunityIcons name="shield-check" size={16} color={COLORS.primary} />
+            <Text style={styles.badgeText}>{conversationMeta.badge}</Text>
           </View>
         </View>
 
@@ -188,24 +171,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
   },
-  headerCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: SPACING.md,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    elevation: 3,
-  },
-  headerRow: {
+  headerBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: SPACING.md,
+    marginBottom: SPACING.md,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.xl,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -214,18 +191,21 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   avatar: {
-    width: moderateScale(52),
-    height: moderateScale(52),
+    width: moderateScale(48),
+    height: moderateScale(48),
     borderRadius: BORDER_RADIUS.round,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: SPACING.md,
   },
+  supportAvatar: {
+    backgroundColor: COLORS.secondary,
+  },
   avatarText: {
     color: COLORS.surface,
     fontWeight: '700',
-    fontSize: moderateScale(16),
+    fontSize: moderateScale(15),
   },
   headerCopy: {
     flex: 1,

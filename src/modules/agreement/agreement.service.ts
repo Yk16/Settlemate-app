@@ -1,6 +1,7 @@
 import prisma from '../../shared/database/prisma';
 import { NotFoundError, ForbiddenError, ConflictError } from '../../shared/errors';
 import { CreateAgreementInput, UpdateAgreementStatusInput } from './agreement.schema';
+import { AccountStatus } from '../../shared/types/enums';
 import PDFDocument from 'pdfkit';
 import fs from 'fs';
 import path from 'path';
@@ -20,6 +21,16 @@ export class AgreementService {
 
         if (!booking) {
             throw new NotFoundError('Booking not found');
+        }
+
+        // Verify the owner's account status
+        const owner = await prisma.user.findUnique({
+            where: { id: booking.house.ownerId },
+            select: { status: true },
+        });
+
+        if (!owner || owner.status !== AccountStatus.VERIFIED) {
+            throw new ForbiddenError('House owner must be verified to create rental agreements.');
         }
 
         // Only the owner of the house can create the agreement

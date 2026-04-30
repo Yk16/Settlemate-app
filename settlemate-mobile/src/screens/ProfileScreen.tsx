@@ -1,57 +1,141 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Pressable,
+  useWindowDimensions,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiClient from '../api/client';
 import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
 import { moderateScale, verticalScale } from '../utils/responsive';
 
 export const ProfileScreen = () => {
-  const { user, logout } = useAuthStore();
   const navigation = useNavigation<any>();
+  const { user, logout } = useAuthStore();
+  const { width } = useWindowDimensions();
+  const isFocused = useIsFocused();
 
+  // Get user role
+  const getUserRole = () => {
+    if (user?.isAdmin) return 'Admin';
+    if (user?.isOwner) return 'Owner';
+    if (user?.isProvider) return 'Provider';
+    return 'Member';
+  };
+
+  const profileUser = (user as any)?.data ?? user;
   const displayName =
-    user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'My Profile';
+    profileUser?.name ||
+    [profileUser?.firstName, profileUser?.lastName].filter(Boolean).join(' ') ||
+    profileUser?.email?.split('@')[0] ||
+    'User';
+  const userRole = getUserRole();
   const initials = displayName
     .split(' ')
     .slice(0, 2)
-    .map((part) => part[0])
+    .map((part: string) => part[0])
     .join('')
     .toUpperCase();
 
-  const statusChips = [
-    { label: 'Owner', value: user?.isOwner ? 'Yes' : 'No', active: !!user?.isOwner },
-    { label: 'Provider', value: user?.isProvider ? 'Yes' : 'No', active: !!user?.isProvider },
-  ];
+  // Refresh profile when returning to this screen so KYC/status are accurate
+  React.useEffect(() => {
+    let mounted = true;
+    const refreshProfile = async () => {
+      try {
+        const res = await apiClient.get('/users/me');
+        const profile = res.data?.data ?? res.data;
+        await AsyncStorage.setItem('user', JSON.stringify(profile));
+        useAuthStore.setState({ user: profile });
+      } catch (e) {
+        // ignore
+      }
+    };
 
+    if (isFocused && mounted) {
+      refreshProfile();
+    }
+
+    return () => {
+      mounted = false;
+    };
+  }, [isFocused]);
+
+  // Quick actions
   const quickActions = [
     {
-      key: 'edit',
+      id: 'edit',
       label: 'Edit Profile',
-      icon: 'person-outline' as const,
-      onPress: () => {},
+      icon: '✏️',
+      color: COLORS.primary,
+      onPress: () => navigation.navigate('EditProfile'),
     },
     {
-      key: 'security',
-      label: 'Security',
-      icon: 'shield-checkmark-outline' as const,
-      onPress: () => {},
+      id: 'transactions',
+      label: 'Transaction History',
+      icon: '💳',
+      color: '#10B981',
+      onPress: () => navigation.navigate('TransactionHistory'),
     },
     {
-      key: 'support',
+      id: 'flatmate',
+      label: 'Flatmate Profile',
+      icon: '👥',
+      color: '#F59E0B',
+      onPress: () => navigation.navigate('FlatmateProfile'),
+    },
+    {
+      id: 'provider',
+      label: 'Become Host/Provider',
+      icon: '🏠',
+      color: '#8B5CF6',
+      onPress: () => {
+        if (!user?.isOwner && !user?.isProvider) {
+          navigation.navigate('UpgradeRequest');
+        } else {
+          Alert.alert('Info', 'You are already a Host/Provider');
+        }
+      },
+    },
+    {
+      id: 'help',
       label: 'Help & Support',
-      icon: 'help-circle-outline' as const,
-      onPress: () => {},
+      icon: '❓',
+      color: '#EC4899',
+      onPress: () => navigation.navigate('HelpSupport'),
+    },
+    {
+      id: 'logout',
+      label: 'Logout',
+      icon: '🚪',
+      color: COLORS.error,
+      onPress: () => {
+        Alert.alert('Logout', 'Are you sure you want to logout?', [
+          { text: 'Cancel', onPress: () => {} },
+          {
+            text: 'Logout',
+            onPress: () => logout(),
+            style: 'destructive',
+          },
+        ]);
+      },
     },
   ];
+
+  // Responsive values
+  const headerFontSize = moderateScale(28);
+  const avatarSize = moderateScale(100);
+  const usernameFontSize = moderateScale(20);
+  const roleFontSize = moderateScale(12);
+  const actionIconSize = moderateScale(32);
+  const actionLabelSize = moderateScale(14);
+
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -60,113 +144,84 @@ export const ProfileScreen = () => {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.heroCard}>
-          <View style={styles.heroTopRow}>
-            <View style={styles.avatarWrap}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{initials || 'SM'}</Text>
+        <View style={styles.headerRow}>
+          <Text style={[styles.headerTitle, { fontSize: headerFontSize }]}>Profile</Text>
+        </View>
+
+        <View style={styles.userCardContainer}>
+          <View style={styles.userCardTopRow}>
+            <View
+              style={[
+                styles.userAvatarPlaceholder,
+                { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 },
+              ]}
+            >
+              <Text style={[styles.avatarInitials, { fontSize: avatarSize * 0.4 }]}>
+                {initials || 'U'}
+              </Text>
+            </View>
+
+            <View style={styles.userTextColumn}>
+              <Text style={[styles.username, { fontSize: usernameFontSize }]} numberOfLines={1}>
+                {displayName}
+              </Text>
+
+              <View
+                style={[
+                  styles.roleTag,
+                  {
+                    backgroundColor:
+                      userRole === 'Admin'
+                        ? COLORS.primary
+                        : userRole === 'Owner'
+                        ? '#10B981'
+                        : userRole === 'Provider'
+                        ? '#F59E0B'
+                        : '#6B7280',
+                  },
+                ]}
+              >
+                <Text style={[styles.roleTagText, { fontSize: roleFontSize }]}>{userRole}</Text>
               </View>
-              <View style={styles.statusDot} />
-            </View>
 
-            <View style={styles.heroCopy}>
-              <Text style={styles.eyebrow}>Account</Text>
-              <Text style={styles.title}>{displayName}</Text>
-              <Text style={styles.subtitle} numberOfLines={2}>
-                Manage your profile, preferences, and account access.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.heroInfoRow}>
-            <View style={styles.heroInfoItem}>
-              <Ionicons name="mail-outline" size={16} color={COLORS.primary} />
-              <Text style={styles.heroInfoText} numberOfLines={1}>
-                {user?.email || 'No email available'}
-              </Text>
-            </View>
-            <View style={styles.heroInfoItem}>
-              <MaterialCommunityIcons name="shield-account-outline" size={16} color={COLORS.primary} />
-              <Text style={styles.heroInfoText}>
-                {user?.isAdmin ? 'Admin' : user?.isOwner ? 'Owner' : user?.isProvider ? 'Provider' : 'Member'}
-              </Text>
+              {user?.email && (
+                <Text style={styles.userEmail} numberOfLines={1}>
+                  {user.email}
+                </Text>
+              )}
             </View>
           </View>
         </View>
 
-        <View style={styles.statsGrid}>
-          {statusChips.map((chip) => (
-            <View key={chip.label} style={[styles.statCard, chip.active && styles.statCardActive]}>
-              <Text style={[styles.statLabel, chip.active && styles.statLabelActive]}>{chip.label}</Text>
-              <Text style={[styles.statValue, chip.active && styles.statValueActive]}>{chip.value}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View style={styles.sectionCard}>
+        <View style={styles.quickActionsContainer}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Quick Actions</Text>
-            <MaterialCommunityIcons name="lightning-bolt" size={18} color={COLORS.primary} />
           </View>
 
           <View style={styles.actionList}>
             {quickActions.map((action) => (
-              <Pressable key={action.key} style={styles.actionItem} onPress={action.onPress}>
-                <View style={styles.actionIconWrap}>
-                  <Ionicons name={action.icon} size={18} color={COLORS.primary} />
+              <TouchableOpacity
+                key={action.id}
+                style={styles.actionItem}
+                onPress={action.onPress}
+                activeOpacity={0.75}
+              >
+                <View style={[styles.actionIconContainer, { backgroundColor: `${action.color}15` }]}>
+                  <Text style={[styles.actionIcon, { fontSize: actionIconSize }]}>{action.icon}</Text>
                 </View>
-                <Text style={styles.actionLabel}>{action.label}</Text>
-                <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-              </Pressable>
+                <Text style={[styles.actionLabel, { fontSize: actionLabelSize }]} numberOfLines={1}>
+                  {action.label}
+                </Text>
+                <Text style={styles.actionChevron}>›</Text>
+              </TouchableOpacity>
             ))}
           </View>
-        </View>
-
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Access</Text>
-            <Ionicons name="options-outline" size={20} color={COLORS.primary} />
-          </View>
-
-          <View style={styles.accessGrid}>
-            <View style={[styles.accessPill, user?.isOwner && styles.accessPillActive]}>
-              <Text style={[styles.accessPillText, user?.isOwner && styles.accessPillTextActive]}>Owner</Text>
-            </View>
-            <View style={[styles.accessPill, user?.isProvider && styles.accessPillActive]}>
-              <Text style={[styles.accessPillText, user?.isProvider && styles.accessPillTextActive]}>Provider</Text>
-            </View>
-          </View>
-
-          {!user?.isOwner && !user?.isProvider ? (
-            <TouchableOpacity
-              style={styles.upgradeButton}
-              onPress={() => navigation.navigate('UpgradeRequest')}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="sparkles-outline" size={18} color={COLORS.surface} />
-              <Text style={styles.upgradeButtonText}>Become a Host / Provider</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Session</Text>
-            <Ionicons name="key-outline" size={20} color={COLORS.primary} />
-          </View>
-          <Text style={styles.sessionText}>
-            You are signed in and can continue using your account securely. Use logout to switch accounts.
-          </Text>
-
-          <TouchableOpacity style={styles.logoutButton} onPress={logout} activeOpacity={0.85}>
-            <Ionicons name="log-out-outline" size={18} color={COLORS.error} />
-            <Text style={styles.logoutButtonText}>Logout</Text>
-          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
+
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -178,263 +233,141 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
+    paddingTop: SPACING.md,
     paddingBottom: SPACING.xxl,
   },
-  heroCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.lg,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 18,
-    elevation: 4,
-    marginBottom: SPACING.lg,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  avatarWrap: {
-    marginRight: SPACING.md,
-    alignItems: 'center',
-  },
-  avatar: {
-    width: moderateScale(68),
-    height: moderateScale(68),
-    borderRadius: BORDER_RADIUS.round,
-    backgroundColor: COLORS.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarText: {
-    color: COLORS.surface,
-    fontSize: moderateScale(20),
-    fontWeight: '700',
-  },
-  statusDot: {
-    width: moderateScale(12),
-    height: moderateScale(12),
-    borderRadius: BORDER_RADIUS.round,
-    backgroundColor: COLORS.success,
-    borderWidth: 2,
-    borderColor: COLORS.surface,
-    marginTop: -SPACING.sm,
-  },
-  heroCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  eyebrow: {
-    ...TYPOGRAPHY.caption,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    color: COLORS.textMuted,
-    marginBottom: SPACING.xs,
-  },
-  title: {
-    ...TYPOGRAPHY.h2,
-    color: COLORS.text,
-    lineHeight: moderateScale(30),
-  },
-  subtitle: {
-    ...TYPOGRAPHY.body2,
-    color: COLORS.textMuted,
-    marginTop: SPACING.sm,
-    lineHeight: moderateScale(20),
-  },
-  heroInfoRow: {
-    marginTop: SPACING.lg,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-  },
-  heroInfoItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: BORDER_RADIUS.round,
-    maxWidth: '100%',
-  },
-  heroInfoText: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.text,
-    marginLeft: SPACING.xs,
-    fontWeight: '600',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginBottom: SPACING.lg,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  statCardActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  statLabel: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  statLabelActive: {
-    color: 'rgba(255,255,255,0.85)',
-  },
-  statValue: {
-    ...TYPOGRAPHY.body1,
-    color: COLORS.text,
-    fontWeight: '600',
-    marginTop: SPACING.xs,
-  },
-  statValueActive: {
-    color: COLORS.surface,
-  },
-  sectionCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: SPACING.lg,
-  },
-  sectionHeader: {
+
+  headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: SPACING.md,
   },
+  headerTitle: {
+    ...TYPOGRAPHY.h1,
+    color: COLORS.text,
+    letterSpacing: 0.8,
+  },
+  headerUser: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.textMuted,
+    fontWeight: '600',
+  },
+
+  userCardContainer: {
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.xl,
+    padding: SPACING.lg,
+    marginBottom: SPACING.lg,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+    alignSelf: 'stretch',
+  },
+  userCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  userAvatar: {
+    borderRadius: 9999,
+    backgroundColor: COLORS.primary,
+  },
+  userAvatarPlaceholder: {
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarInitials: {
+    color: COLORS.surface,
+    fontWeight: '700',
+  },
+  userTextColumn: {
+    flex: 1,
+    minWidth: 0,
+  },
+  username: {
+    fontWeight: '600',
+    color: COLORS.text,
+    marginBottom: SPACING.xs,
+  },
+  roleTag: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    borderRadius: BORDER_RADIUS.round,
+    marginBottom: SPACING.xs,
+  },
+  roleTagText: {
+    color: COLORS.surface,
+    fontWeight: '600',
+    textTransform: 'capitalize',
+  },
+  userEmail: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
+    marginTop: SPACING.xs,
+    maxWidth: '90%',
+    textAlign: 'left',
+  },
+
+  quickActionsContainer: {
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.xl,
+    padding: SPACING.md,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+    alignSelf: 'stretch',
+  },
+
+  sectionHeader: {
+    marginBottom: SPACING.md,
+  },
   sectionTitle: {
     ...TYPOGRAPHY.h3,
     color: COLORS.text,
+    fontWeight: '700',
   },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: SPACING.sm,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-  },
-  detailLabelWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    paddingRight: SPACING.sm,
-  },
-  detailLabel: {
-    ...TYPOGRAPHY.body2,
-    color: COLORS.textMuted,
-    marginLeft: SPACING.xs,
-  },
-  detailValue: {
-    ...TYPOGRAPHY.body2,
-    color: COLORS.text,
-    fontWeight: '600',
-    textAlign: 'right',
-    flexShrink: 1,
-  },
+
   actionList: {
     gap: SPACING.sm,
   },
   actionItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: SPACING.md,
+    minHeight: verticalScale(56),
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
     borderRadius: BORDER_RADIUS.lg,
     backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  actionIconWrap: {
-    width: moderateScale(36),
-    height: moderateScale(36),
+  actionIconContainer: {
+    width: moderateScale(40),
+    height: moderateScale(40),
     borderRadius: BORDER_RADIUS.round,
-    backgroundColor: 'rgba(79, 70, 229, 0.10)',
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
     marginRight: SPACING.md,
+  },
+  actionIcon: {
+    textAlign: 'center',
   },
   actionLabel: {
     ...TYPOGRAPHY.body2,
-    flex: 1,
     color: COLORS.text,
     fontWeight: '600',
+    flex: 1,
   },
-  accessGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-    marginBottom: SPACING.md,
-  },
-  accessPill: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: BORDER_RADIUS.round,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  accessPillActive: {
-    backgroundColor: 'rgba(79, 70, 229, 0.12)',
-    borderColor: COLORS.primary,
-  },
-  accessPillText: {
-    ...TYPOGRAPHY.caption,
+  actionChevron: {
+    ...TYPOGRAPHY.h3,
     color: COLORS.textMuted,
-    fontWeight: '600',
-  },
-  accessPillTextActive: {
-    color: COLORS.primary,
-  },
-  upgradeButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primary,
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: BORDER_RADIUS.lg,
-  },
-  upgradeButtonText: {
-    ...TYPOGRAPHY.body2,
-    color: COLORS.surface,
-    fontWeight: '700',
-    marginLeft: SPACING.xs,
-  },
-  sessionText: {
-    ...TYPOGRAPHY.body2,
-    color: COLORS.textMuted,
-    lineHeight: moderateScale(20),
-    marginBottom: SPACING.md,
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.25)',
-    backgroundColor: 'rgba(239, 68, 68, 0.06)',
-  },
-  logoutButtonText: {
-    ...TYPOGRAPHY.body2,
-    color: COLORS.error,
-    fontWeight: '700',
-    marginLeft: SPACING.xs,
+    marginLeft: SPACING.sm,
   },
 });
