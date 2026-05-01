@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { housingController } from './housing.controller';
 import { validate } from '../../shared/middleware/validate.middleware';
-import { authenticate, optionalAuth } from '../../shared/middleware/auth.middleware';
+import { authenticate, optionalAuth, requireVerified } from '../../shared/middleware/auth.middleware';
 import {
     createHouseSchema,
     updateHouseSchema,
@@ -51,7 +51,7 @@ router.get('/owner/my', authenticate, requireOwner, validate(houseListQuerySchem
  * @desc    Create new house listing
  * @access  OWNER only
  */
-router.post('/', authenticate, requireOwner, validate(createHouseSchema), housingController.createHouse);
+router.post('/', authenticate, requireOwner, requireVerified, validate(createHouseSchema), housingController.createHouse);
 
 /**
  * @route   PUT /api/v1/houses/:id

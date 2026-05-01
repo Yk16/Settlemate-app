@@ -124,23 +124,15 @@ export const HelpSupportScreen = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: COLORS.background }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <Ionicons name="chevron-back" size={24} color={COLORS.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Help & Support</Text>
-        <View style={{ width: 40 }} />
-      </View>
-
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.headerRow}>
+          <Text style={[styles.pageTitle, { fontSize: moderateScale(28) }]}>Help & Support</Text>
+        </View>
+
         {/* Support Options */}
         <Text style={styles.sectionTitle}>Get in Touch</Text>
         <View style={styles.supportGrid}>
@@ -226,34 +218,27 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    ...TYPOGRAPHY.h3,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
   container: {
     flex: 1,
   },
   contentContainer: {
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.lg,
+    paddingTop: SPACING.lg,
     paddingBottom: SPACING.xxl,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: `${COLORS.primary}15`,
+  },
+  pageTitle: {
+    ...TYPOGRAPHY.h1,
+    color: COLORS.text,
+    letterSpacing: 0.8,
   },
   sectionTitle: {
     ...TYPOGRAPHY.h4,
@@ -265,26 +250,31 @@ const styles = StyleSheet.create({
   supportGrid: {
     flexDirection: 'row',
     gap: SPACING.md,
-    marginBottom: SPACING.lg,
+    marginBottom: SPACING.xl,
   },
   supportCard: {
     flex: 1,
     backgroundColor: COLORS.surface,
     borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.lg,
+    padding: SPACING.md,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   supportIcon: {
     fontSize: moderateScale(32),
-    marginBottom: SPACING.sm,
+    marginBottom: SPACING.md,
   },
   supportLabel: {
     ...TYPOGRAPHY.body2,
     fontWeight: '600',
     color: COLORS.text,
-    marginBottom: SPACING.xs,
+    marginBottom: SPACING.sm,
     textAlign: 'center',
   },
   supportDescription: {
@@ -299,7 +289,12 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    marginBottom: SPACING.lg,
+    marginBottom: SPACING.xl,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   formGroup: {
     marginBottom: SPACING.lg,
@@ -336,27 +331,27 @@ const styles = StyleSheet.create({
     color: COLORS.surface,
   },
   faqContainer: {
-    marginBottom: SPACING.lg,
+    gap: SPACING.md,
+    marginBottom: SPACING.xl,
   },
   faqCard: {
     backgroundColor: COLORS.surface,
     borderRadius: BORDER_RADIUS.lg,
     padding: SPACING.md,
-    marginBottom: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   faqHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
   },
   faqQuestion: {
     ...TYPOGRAPHY.body2,
     fontWeight: '600',
     color: COLORS.text,
     flex: 1,
-    marginRight: SPACING.md,
   },
   faqAnswer: {
     ...TYPOGRAPHY.body2,
@@ -365,29 +360,30 @@ const styles = StyleSheet.create({
     lineHeight: moderateScale(22),
   },
   resourcesContainer: {
-    backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    marginBottom: SPACING.xl,
   },
   resourcesTitle: {
-    ...TYPOGRAPHY.body1,
+    ...TYPOGRAPHY.h4,
     fontWeight: '700',
     color: COLORS.text,
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.lg,
+    marginTop: SPACING.lg,
   },
   resourceLink: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: SPACING.md,
     paddingVertical: SPACING.md,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    paddingHorizontal: SPACING.md,
+    borderRadius: BORDER_RADIUS.lg,
+    backgroundColor: `${COLORS.primary}10`,
+    marginBottom: SPACING.sm,
   },
   resourceLinkText: {
     ...TYPOGRAPHY.body2,
-    color: COLORS.primary,
     fontWeight: '600',
-    marginLeft: SPACING.md,
+    color: COLORS.primary,
+    flex: 1,
   },
 });
+

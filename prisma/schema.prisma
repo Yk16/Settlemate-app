@@ -263,6 +263,11 @@ model FlatmateProfile {
   bio        String?
   moveInDate DateTime?
 
+  // Location preferences
+  city        String?
+  state       String?
+  preferredLocation String? // Specific area or neighborhood
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -339,6 +344,7 @@ model Payment {
 // ============================================
 // SERVICE PROVIDER / LISTING MODEL
 // Type: MAID | COOK | LAUNDRY | FURNITURE | APPLIANCE
+// ProviderStatus: PENDING | APPROVED | REJECTED
 // ============================================
 
 model ServiceProvider {
@@ -352,6 +358,9 @@ model ServiceProvider {
   price        Int
   pricingModel String  @default("PER_MONTH") // PER_MONTH | PER_JOB | ONE_TIME
   images       String  @default("[]") // JSON array
+  
+  status       String  @default("PENDING") // PENDING | APPROVED | REJECTED
+  rejectionReason String? // Reason if rejected
 
   bookings ServiceBooking[]
   reviews  Review[]
@@ -360,6 +369,7 @@ model ServiceProvider {
   updatedAt DateTime @updatedAt
 
   @@index([providerId])
+  @@index([status])
   @@map("service_providers")
 }
 

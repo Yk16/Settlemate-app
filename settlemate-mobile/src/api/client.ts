@@ -5,7 +5,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const BACKEND_PORT = 3000;
 
 const getBaseUrl = () => {
-  const DEV_HOST_IP = '10.142.182.24';
+  // For physical devices on the network, use the machine's actual Wi-Fi IP.
+  // Override with API_HOST environment variable if needed.
+  const DEV_HOST_IP = (process.env.API_HOST as string) || '10.76.72.24';
 
   if (__DEV__) {
     return `http://${DEV_HOST_IP}:${BACKEND_PORT}/api/v1`;

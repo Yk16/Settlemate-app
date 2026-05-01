@@ -1,36 +1,101 @@
 import { Router } from 'express';
 import { serviceController } from './service.controller';
 import { validateRequest } from '../../shared/middleware/validate.middleware';
-import { authenticate } from '../../shared/middleware/auth.middleware';
-import { createListingSchema, bookServiceSchema } from './service.schema';
+import { authenticate, requireVerified } from '../../shared/middleware/auth.middleware';
+import { createListingSchema, bookServiceSchema, verifyServiceProviderSchema } from './service.schema';
 
 const router = Router();
 
-// Public routes (or authenticated depending on logic, let's keep authenticated for simplicity)
-router.use(authenticate);
+// ============================================
+// ADMIN MIDDLEWARE
+// ============================================
+const requireAdmin = (req: any, res: any, next: any) => {
+    if (!req.user?.isAdmin) {
+        return res.status(403).json({ 
+            success: false, 
+            error: { message: 'Admin access required' } 
+        });
+    }
+    next();
+};
 
-// Get listings
+// ============================================
+// ADMIN ROUTES (must come first)
+// ============================================
+
+// GET /services/admin/providers - List pending service providers
+router.get(
+    '/admin/providers',
+    authenticate,
+    requireAdmin,
+    serviceController.getPendingProviders
+);
+
+// GET /services/admin/providers/:id - Get service provider details
+router.get(
+    '/admin/providers/:id',
+    authenticate,
+    requireAdmin,
+    serviceController.getProviderDetails
+);
+
+// PATCH /services/admin/providers/:id/verify - Approve or reject service provider
+router.patch(
+    '/admin/providers/:id/verify',
+    authenticate,
+    requireAdmin,
+    validateRequest(verifyServiceProviderSchema),
+    serviceController.verifyServiceProvider
+);
+
+// ============================================
+// PUBLIC ROUTES
+// ============================================
+
+// Get listings (public - only APPROVED listings)
 router.get('/', serviceController.getListings);
 
-// Book a service
+// ============================================
+// AUTHENTICATED ROUTES
+// ============================================
+
+// Create a service listing (Provider or Admin only - status: PENDING)
+router.post(
+    '/',
+    authenticate,
+    (req, res, next) => {
+        if (!req.user?.isProvider && !req.user?.isAdmin) {
+            return res.status(403).json({ success: false, error: { message: 'Provider/Admin access required' } });
+        }
+        next();
+    },
+    requireVerified,
+    validateRequest(createListingSchema),
+    serviceController.createListing
+);
+
+// Book a service (authenticated)
 router.post(
     '/book',
+    authenticate,
     validateRequest(bookServiceSchema),
     serviceController.bookService
 );
 
-// Create a service listing (Provider or Admin only)
-// Note: SettleMate handles providers via isProvider capability
-router.post(
-    '/',
-    (req, res, next) => {
-        if (!req.user?.isProvider && !req.user?.isAdmin) {
-            return res.status(403).json({ success: false, message: 'Provider/Admin access required' });
-        }
-        next();
-    },
-    validateRequest(createListingSchema),
-    serviceController.createListing
+// Provider: get bookings for provider's listings
+router.get(
+    '/bookings/provider',
+    authenticate,
+    requireVerified,
+    serviceController.getProviderBookings
+);
+
+// Provider: update booking status
+router.patch(
+    '/bookings/:id',
+    authenticate,
+    requireVerified,
+    serviceController.updateBookingStatus
 );
 
 export default router;

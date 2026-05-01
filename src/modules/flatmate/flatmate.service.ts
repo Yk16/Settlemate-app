@@ -63,6 +63,9 @@ export class FlatmateService {
         if (input.occupation !== undefined) dataToUpdate.occupation = input.occupation;
         if (input.bio !== undefined) dataToUpdate.bio = input.bio;
         if (input.moveInDate !== undefined) dataToUpdate.moveInDate = new Date(input.moveInDate);
+        if (input.city !== undefined) dataToUpdate.city = input.city;
+        if (input.state !== undefined) dataToUpdate.state = input.state;
+        if (input.preferredLocation !== undefined) dataToUpdate.preferredLocation = input.preferredLocation;
 
         if (!profile) {
             profile = await prisma.flatmateProfile.create({
@@ -71,7 +74,12 @@ export class FlatmateService {
                     budget: input.budget || 0,
                     lifestyle: input.lifestyle ? JSON.stringify(input.lifestyle) : '[]',
                     lookingFor: input.lookingFor ? JSON.stringify(input.lookingFor) : '[]',
-                    ...dataToUpdate,
+                    occupation: input.occupation,
+                    bio: input.bio,
+                    moveInDate: input.moveInDate ? new Date(input.moveInDate) : undefined,
+                    city: input.city,
+                    state: input.state,
+                    preferredLocation: input.preferredLocation,
                 },
             });
         } else {
@@ -89,10 +97,23 @@ export class FlatmateService {
     }
 
     /**
+     * Update user's flatmate preferences and return compatible matches
+     */
+    async updateProfileAndFindMatches(userId: number, input: UpdateFlatmateProfileInput) {
+        const updatedProfile = await this.updateProfile(userId, input);
+        const matches = await this.findMatches(userId, 5); // Return top 5 matches
+
+        return {
+            profile: updatedProfile,
+            matches,
+        };
+    }
+
+    /**
      * Browse potential roommates
      */
     async searchFlatmates(userId: number, query: SearchFlatmatesQuery) {
-        const { minBudget, maxBudget, lifestyle, page = 1, limit = 10 } = query;
+        const { minBudget, maxBudget, lifestyle, city, state, page = 1, limit = 10 } = query;
         const skip = (page - 1) * limit;
 
         const where: any = {
@@ -117,6 +138,14 @@ export class FlatmateService {
             }
         }
 
+        if (city) {
+            where.city = { equals: city, mode: 'insensitive' };
+        }
+
+        if (state) {
+            where.state = { equals: state, mode: 'insensitive' };
+        }
+
         const [total, profiles] = await Promise.all([
             prisma.flatmateProfile.count({ where }),
             prisma.flatmateProfile.findMany({
@@ -138,13 +167,88 @@ export class FlatmateService {
         ]);
 
         return {
-            profiles: profiles.map(p => ({
+            profiles: profiles.map((p: any) => ({
                 ...p,
                 lifestyle: JSON.parse(p.lifestyle),
                 lookingFor: JSON.parse(p.lookingFor),
             })),
             pagination: { page, limit, total },
         };
+    }
+
+    /**
+     * Find compatible flatmates for a user based on their profile
+     */
+    async findMatches(userId: number, limit: number = 10) {
+        const userProfile = await prisma.flatmateProfile.findUnique({
+            where: { userId },
+        });
+
+        if (!userProfile) {
+            return [];
+        }
+
+        const userLifestyle = JSON.parse(userProfile.lifestyle);
+        const userLookingFor = JSON.parse(userProfile.lookingFor);
+
+        const where: any = {
+            userId: { not: userId },
+        };
+
+        // Location match
+        if (userProfile.city) {
+            where.city = userProfile.city;
+        }
+        if (userProfile.state) {
+            where.state = userProfile.state;
+        }
+
+        // Budget match (within 20% range)
+        const budgetRange = 0.2;
+        const minBudget = Math.floor(userProfile.budget * (1 - budgetRange));
+        const maxBudget = Math.ceil(userProfile.budget * (1 + budgetRange));
+        where.budget = {
+            gte: minBudget,
+            lte: maxBudget,
+        };
+
+        // Occupation match (same occupation)
+        if (userProfile.occupation) {
+            where.occupation = userProfile.occupation;
+        }
+
+        // Lifestyle compatibility
+        if (userLookingFor.length > 0) {
+            // Find profiles that have traits the user is looking for
+            where.OR = userLookingFor.map((trait: string) => ({
+                lifestyle: { contains: `"${trait}"` }
+            }));
+        }
+
+        const matches = await prisma.flatmateProfile.findMany({
+            where,
+            take: limit,
+            include: {
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        avatar: true,
+                        gender: true,
+                        occupation: true,
+                    },
+                },
+            },
+            orderBy: {
+                updatedAt: 'desc', // Most recently updated first
+            },
+        });
+
+        return matches.map((p: any) => ({
+            ...p,
+            lifestyle: JSON.parse(p.lifestyle),
+            lookingFor: JSON.parse(p.lookingFor),
+        }));
     }
 }
 

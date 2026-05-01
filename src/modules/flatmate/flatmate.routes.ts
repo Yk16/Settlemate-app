@@ -12,8 +12,17 @@ router.use(authenticate);
 // Get my flatmate profile
 router.get('/me', flatmateController.getMyProfile);
 
+// Create my flatmate profile
+router.post('/me', validateRequest(updateFlatmateProfileSchema), flatmateController.createMyProfile);
+
 // Update my preferences
 router.put('/me', validateRequest(updateFlatmateProfileSchema), flatmateController.updateMyProfile);
+
+// Update profile and get matches
+router.put('/me/matches', validateRequest(updateFlatmateProfileSchema), flatmateController.updateProfileAndGetMatches);
+
+// Get my matches
+router.get('/matches', flatmateController.getMyMatches);
 
 // Browse potential flatmates
 router.get('/', validateRequest(searchFlatmatesSchema), flatmateController.browseFlatmates);

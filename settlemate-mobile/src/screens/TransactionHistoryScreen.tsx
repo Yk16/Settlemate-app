@@ -147,72 +147,66 @@ export const TransactionHistoryScreen = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: COLORS.background }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <Ionicons name="chevron-back" size={24} color={COLORS.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Transaction History</Text>
-        <View style={{ width: 40 }} />
-      </View>
-
-      {/* Filter Tabs */}
-      <View style={styles.filterContainer}>
-        {(['all', 'credit', 'debit'] as const).map((filter) => (
-          <TouchableOpacity
-            key={filter}
-            style={[
-              styles.filterTab,
-              selectedFilter === filter && styles.filterTabActive,
-            ]}
-            onPress={() => setSelectedFilter(filter)}
-            activeOpacity={0.7}
-          >
-            <Text
-              style={[
-                styles.filterTabText,
-                selectedFilter === filter && styles.filterTabTextActive,
-              ]}
-            >
-              {filter === 'all'
-                ? 'All'
-                : filter === 'credit'
-                ? 'Income'
-                : 'Expenses'}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Summary Cards */}
-      <View style={styles.summaryContainer}>
-        <View style={[styles.summaryCard, { backgroundColor: '#D1FAE5' }]}>
-          <Text style={styles.summaryLabel}>Total Income</Text>
-          <Text style={[styles.summaryAmount, { color: '#10B981' }]}>
-            +$550.00
-          </Text>
-        </View>
-        <View style={[styles.summaryCard, { backgroundColor: '#FEE2E2' }]}>
-          <Text style={styles.summaryLabel}>Total Expenses</Text>
-          <Text style={[styles.summaryAmount, { color: '#EF4444' }]}>
-            -$275.00
-          </Text>
-        </View>
-      </View>
-
-      {/* Transactions List */}
-      <FlatList
-        data={filteredTransactions}
-        renderItem={renderTransaction}
-        keyExtractor={(item) => item.id}
-        style={styles.listContainer}
-        contentContainerStyle={styles.listContent}
-        scrollEnabled
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
-      />
+      >
+        <View style={styles.headerRow}>
+          <Text style={[styles.pageTitle, { fontSize: moderateScale(28) }]}>Transaction History</Text>
+        </View>
+
+        {/* Filter Tabs */}
+        <View style={styles.filterContainer}>
+          {(['all', 'credit', 'debit'] as const).map((filter) => (
+            <TouchableOpacity
+              key={filter}
+              style={[
+                styles.filterTab,
+                selectedFilter === filter && styles.filterTabActive,
+              ]}
+              onPress={() => setSelectedFilter(filter)}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.filterTabText,
+                  selectedFilter === filter && styles.filterTabTextActive,
+                ]}
+              >
+                {filter === 'all'
+                  ? 'All'
+                  : filter === 'credit'
+                  ? 'Income'
+                  : 'Expenses'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Summary Cards */}
+        <View style={styles.summaryContainer}>
+          <View style={[styles.summaryCard, { backgroundColor: '#D1FAE5' }]}>
+            <Text style={styles.summaryLabel}>Total Income</Text>
+            <Text style={[styles.summaryAmount, { color: '#10B981' }]}>
+              +$550.00
+            </Text>
+          </View>
+          <View style={[styles.summaryCard, { backgroundColor: '#FEE2E2' }]}>
+            <Text style={styles.summaryLabel}>Total Expenses</Text>
+            <Text style={[styles.summaryAmount, { color: '#EF4444' }]}>
+              -$275.00
+            </Text>
+          </View>
+        </View>
+
+        {/* Transactions List */}
+        {filteredTransactions.map((item) => (
+          <View key={item.id}>
+            {renderTransaction({ item })}
+          </View>
+        ))}
+      </ScrollView>
     </SafeAreaView>
   );
 };
@@ -221,31 +215,31 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  container: {
+    flex: 1,
+  },
+  contentContainer: {
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.xxl,
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: `${COLORS.primary}15`,
   },
-  headerTitle: {
-    ...TYPOGRAPHY.h3,
-    fontWeight: '700',
+  pageTitle: {
+    ...TYPOGRAPHY.h1,
     color: COLORS.text,
+    letterSpacing: 0.8,
   },
   filterContainer: {
     flexDirection: 'row',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
+    marginVertical: SPACING.lg,
     gap: SPACING.sm,
   },
   filterTab: {
@@ -270,9 +264,8 @@ const styles = StyleSheet.create({
   },
   summaryContainer: {
     flexDirection: 'row',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
     gap: SPACING.md,
+    marginBottom: SPACING.lg,
   },
   summaryCard: {
     flex: 1,
@@ -289,14 +282,6 @@ const styles = StyleSheet.create({
   summaryAmount: {
     ...TYPOGRAPHY.h3,
     fontWeight: '700',
-  },
-  listContainer: {
-    flex: 1,
-  },
-  listContent: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    paddingBottom: SPACING.xxl,
   },
   transactionCard: {
     backgroundColor: COLORS.surface,

@@ -1,8 +1,10 @@
 import React from 'react';
+import { useWindowDimensions } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useAuthStore } from '../store/authStore';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
+import { CustomTabBar } from './CustomTabBar';
 
 // Screens
 import { HomeScreen } from '../screens/HomeScreen';
@@ -10,67 +12,154 @@ import { ServicesScreen } from '../screens/ServicesScreen';
 import { ChatNavigator } from './ChatNavigator';
 import { ProfileNavigator } from './ProfileNavigator';
 import { MyPropertiesScreen } from '../screens/MyPropertiesScreen';
-import { MyListingsScreen } from '../screens/MyListingsScreen';
 import { UpgradeRequestScreen } from '../screens/UpgradeRequestScreen';
 import { AdminUsersScreen } from '../screens/AdminUsersScreen';
+import { AddServiceScreen } from '../screens/AddServiceScreen';
+import { AddHouseScreen } from '../screens/AddHouseScreen';
+import { HouseDetailsScreen } from '../screens/HouseDetailsScreen';
 
 const Tab = createBottomTabNavigator();
 
+type TabIconName = React.ComponentProps<typeof Ionicons>['name'];
+
+type TabConfig = {
+  name: string;
+  component: React.ComponentType<any>;
+  title: string;
+  headerShown?: boolean;
+  icon: TabIconName;
+  iconOutline: TabIconName;
+};
+
 export const MainTabNavigator = () => {
   const { user } = useAuthStore();
+  const { width } = useWindowDimensions();
+
+  const isVerifiedOwner = Boolean(user?.isOwner && user?.status === 'VERIFIED');
+  const isAdmin = Boolean(user?.isAdmin);
+  const isCompactScreen = width < 360;
+
+  const tabBarIconSize = Math.max(24, Math.min(30, Math.round(width * 0.075)));
+  const tabBarLabelSize = Math.max(9, Math.min(11, Math.round(width * 0.028)));
+  const tabBarVerticalPadding = isCompactScreen ? 6 : 8;
+  const tabBarHeight = Math.max(72, tabBarIconSize + tabBarLabelSize + tabBarVerticalPadding * 2 + 18);
+
+  const visibleTabs: TabConfig[] = [
+    {
+      name: 'Home',
+      component: HomeScreen,
+      title: 'Home',
+      headerShown: false,
+      icon: 'home' as const,
+      iconOutline: 'home-outline' as const,
+    },
+    {
+      name: 'Services',
+      component: ServicesScreen,
+      title: 'Services',
+      headerShown: false,
+      icon: 'briefcase' as const,
+      iconOutline: 'briefcase-outline' as const,
+    },
+    {
+      name: 'Chat',
+      component: ChatNavigator,
+      title: 'Chat',
+      headerShown: false,
+      icon: 'chatbubbles' as const,
+      iconOutline: 'chatbubbles-outline' as const,
+    },
+    {
+      name: 'Profile',
+      component: ProfileNavigator,
+      title: 'Profile',
+      headerShown: false,
+      icon: 'person' as const,
+      iconOutline: 'person-outline' as const,
+    },
+  ];
+
+  if (isVerifiedOwner) {
+    visibleTabs.push({
+      name: 'Property Listing',
+      component: MyPropertiesScreen,
+      title: 'Property',
+      icon: 'storefront' as const,
+      iconOutline: 'storefront-outline' as const,
+    });
+  }
+
+  if (isAdmin) {
+    visibleTabs.push({
+      name: 'Admin',
+      component: AdminUsersScreen,
+      title: 'Admin',
+      icon: 'shield' as const,
+      iconOutline: 'shield-outline' as const,
+    });
+  }
 
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
+      screenOptions={{
         headerShown: true,
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.textMuted,
-        tabBarIcon: ({ focused, color, size }) => {
-          let iconName: keyof typeof Ionicons.glyphMap = 'help-circle';
-
-          if (route.name === 'Home') {
-            iconName = focused ? 'home' : 'home-outline';
-          } else if (route.name === 'Services') {
-            iconName = focused ? 'briefcase' : 'briefcase-outline';
-          } else if (route.name === 'Chat') {
-            iconName = focused ? 'chatbubbles' : 'chatbubbles-outline';
-          } else if (route.name === 'Profile') {
-            iconName = focused ? 'person' : 'person-outline';
-          } else if (route.name === 'My Properties' || route.name === 'My Listings') {
-            iconName = focused ? 'list' : 'list-outline';
-          }
-
-          return <Ionicons name={iconName} size={size} color={color} />;
-        },
-      })}
+      }}
+      tabBar={(props) => (
+        <CustomTabBar
+          {...props}
+          tabConfig={visibleTabs}
+          tabBarIconSize={tabBarIconSize}
+        />
+      )}
     >
-      {/* Universal Tabs */}
-      <Tab.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
-      <Tab.Screen name="Services" component={ServicesScreen} />
-      
-      {/* Conditional Tabs based on User Capabilities */}
-      {user?.isOwner && (
-        <Tab.Screen name="My Properties" component={MyPropertiesScreen} />
-      )}
-      
-      {user?.isProvider && (
-        <Tab.Screen name="My Listings" component={MyListingsScreen} />
-      )}
-
-      {/* More Universal Tabs */}
-      <Tab.Screen name="Chat" component={ChatNavigator} options={{ headerShown: false }} />
-      <Tab.Screen name="Profile" component={ProfileNavigator} options={{ headerShown: false }} />
-
-      {/* Admin tab visible only to admins */}
-      {user?.isAdmin && (
-        <Tab.Screen name="Admin" component={AdminUsersScreen} options={{ title: 'Admin' }} />
-      )}
+      {visibleTabs.map((tab) => (
+        <Tab.Screen
+          key={tab.name}
+          name={tab.name}
+          component={tab.component}
+          options={{
+            headerShown: tab.headerShown ?? true,
+            title: tab.name === 'Services' ? '' : tab.title,
+          }}
+        />
+      ))}
 
       {/* Hidden Screens (Navigable but no tab button) */}
-      <Tab.Screen 
-        name="UpgradeRequest" 
-        component={UpgradeRequestScreen} 
-        options={{ tabBarButton: () => null, title: 'Upgrade Request' }} 
+      <Tab.Screen
+        name="UpgradeRequest"
+        component={UpgradeRequestScreen}
+        options={{
+          tabBarButton: () => null,
+          title: 'Upgrade Request',
+          headerShown: true,
+        }}
+      />
+      <Tab.Screen
+        name="AddService"
+        component={AddServiceScreen}
+        options={{
+          tabBarButton: () => null,
+          title: 'Add Service',
+          headerShown: true,
+        }}
+      />
+      <Tab.Screen
+        name="AddHouse"
+        component={AddHouseScreen}
+        options={{
+          tabBarButton: () => null,
+          title: 'Add House',
+          headerShown: true,
+        }}
+      />
+      <Tab.Screen
+        name="HouseDetails"
+        component={HouseDetailsScreen}
+        options={{
+          tabBarButton: () => null,
+          title: 'Property Details',
+          headerShown: true,
+        }}
       />
     </Tab.Navigator>
   );

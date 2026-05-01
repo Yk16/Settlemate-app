@@ -16,10 +16,7 @@ export enum OTPPurpose {
 export enum HouseType {
     APARTMENT = 'APARTMENT',
     INDEPENDENT_HOUSE = 'INDEPENDENT_HOUSE',
-    VILLA = 'VILLA',
-    PG = 'PG',
-    SHARED_ROOM = 'SHARED_ROOM',
-    STUDIO = 'STUDIO'
+    VILLA = 'VILLA'
 }
 
 export enum FurnishingStatus {

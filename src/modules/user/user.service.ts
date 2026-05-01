@@ -18,6 +18,34 @@ import {
 const SALT_ROUNDS = 12;
 
 export class UserService {
+    private parseKycDocuments(raw: string | null | undefined): Array<Record<string, unknown>> {
+        if (!raw) return [];
+
+        try {
+            const parsed = JSON.parse(raw as any);
+            if (!Array.isArray(parsed)) return [];
+
+            // Backward compatible: older records may be string URLs.
+            return parsed.map((entry: any) => {
+                if (typeof entry === 'string') {
+                    return {
+                        documentImage: entry,
+                        documentType: 'unknown',
+                    };
+                }
+                if (entry && typeof entry === 'object') {
+                    return entry;
+                }
+                return {
+                    documentImage: String(entry),
+                    documentType: 'unknown',
+                };
+            });
+        } catch {
+            return [];
+        }
+    }
+
     /**
      * Get current user profile
      */
@@ -144,7 +172,15 @@ export class UserService {
         } catch (e) {}
 
         const updateData: { kycDocuments: string; aadhaarVerified?: boolean; panVerified?: boolean } = {
-            kycDocuments: JSON.stringify([...currentDocs, input.documentImage]),
+            kycDocuments: JSON.stringify([
+                ...this.parseKycDocuments(user.kycDocuments as any),
+                {
+                    documentType: input.documentType,
+                    documentNumber: input.documentNumber,
+                    documentImage: input.documentImage,
+                    submittedAt: new Date().toISOString(),
+                },
+            ]),
         };
 
         // In production, this would be set after actual verification
@@ -233,21 +269,37 @@ export class UserService {
      * List users with filters (Admin only)
      */
     async listUsers(query: UserListQuery) {
-        const { page, limit, isAdmin, isOwner, isProvider, status, search } = query;
+        const { page, limit, isAdmin, isOwner, isProvider, status, search, kycSubmitted } = query;
         const skip = (page - 1) * limit;
 
         const where: any = {};
+        const andConditions: any[] = [];
         if (isAdmin !== undefined) where.isAdmin = isAdmin;
         if (isOwner !== undefined) where.isOwner = isOwner;
         if (isProvider !== undefined) where.isProvider = isProvider;
         if (status) where.status = status;
+        if (kycSubmitted === true) {
+            andConditions.push({
+                OR: [
+                    { kycDocuments: { not: '[]' } },
+                    { aadhaarVerified: true },
+                    { panVerified: true },
+                ],
+            });
+        }
         if (search) {
-            where.OR = [
+            andConditions.push({
+                OR: [
                 { email: { contains: search } },
                 { phone: { contains: search } },
                 { name: { contains: search } },
                 { name: { contains: search } },
-            ];
+                ],
+            });
+        }
+
+        if (andConditions.length > 0) {
+            where.AND = andConditions;
         }
 
         const [users, total] = await Promise.all([
@@ -265,6 +317,9 @@ export class UserService {
                     isProvider: true,
                     status: true,
                     name: true,
+                    aadhaarVerified: true,
+                    panVerified: true,
+                    kycDocuments: true,
                     trustScore: true,
                     createdAt: true,
                 },
@@ -272,8 +327,19 @@ export class UserService {
             prisma.user.count({ where }),
         ]);
 
+        const usersWithKyc = users
+            .map((user: any) => {
+            const documents = this.parseKycDocuments(user.kycDocuments as any);
+            return {
+                ...user,
+                kycDocuments: documents,
+                kycDocumentCount: documents.length,
+            };
+        })
+            .filter((user: any) => (kycSubmitted === true ? user.kycDocumentCount > 0 : true));
+
         return {
-            users,
+            users: usersWithKyc,
             pagination: {
                 page,
                 limit,
@@ -338,7 +404,11 @@ export class UserService {
 
         const updatedUser = await prisma.user.update({
             where: { id: targetUserId },
-            data: { status: AccountStatus.VERIFIED },
+            data: { 
+                status: AccountStatus.VERIFIED,
+                isProvider: true,
+                isOwner: true,
+            },
         });
 
         await this.createAuditLog(adminId, 'USER_VERIFY', 'user', { targetUserId });
@@ -346,7 +416,9 @@ export class UserService {
         return {
             id: updatedUser.id,
             status: updatedUser.status,
-            message: 'User verified successfully',
+            isProvider: updatedUser.isProvider,
+            isOwner: updatedUser.isOwner,
+            message: 'User verified successfully and upgraded to Provider and Owner',
         };
     }
 

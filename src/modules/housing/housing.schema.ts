@@ -8,9 +8,6 @@ export const HouseTypeEnum = z.enum([
     'APARTMENT',
     'INDEPENDENT_HOUSE',
     'VILLA',
-    'PG',
-    'SHARED_ROOM',
-    'STUDIO',
 ]);
 
 export const FurnishingStatusEnum = z.enum([

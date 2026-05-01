@@ -40,6 +40,7 @@ export const userListQuerySchema = z.object({
     isProvider: z.boolean().optional(),
     status: z.enum(['PENDING', 'VERIFIED', 'BLOCKED']).optional(),
     search: z.string().optional(),
+    kycSubmitted: z.coerce.boolean().optional(),
 });
 
 // Type exports

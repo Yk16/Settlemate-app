@@ -185,9 +185,8 @@ export class HousingService {
         const skip = (page - 1) * limit;
 
         // Build where clause
-        const where: Prisma.HouseWhereInput = {
-            status: status || 'AVAILABLE', // Default to available listings
-        };
+        const where: Prisma.HouseWhereInput = {};
+        if (status) where.status = status as HouseStatus;
 
         if (city) where.city = { contains: city };
         if (state) where.state = { contains: state };

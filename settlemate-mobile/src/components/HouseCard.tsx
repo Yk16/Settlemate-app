@@ -4,6 +4,8 @@ import { House } from '../types/housing';
 import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
 import { verticalScale } from '../utils/responsive';
 
+const formatInr = (value: number) => `₹${Number(value || 0).toLocaleString('en-IN')}`;
+
 interface HouseCardProps {
   house: House;
   onPress?: () => void;
@@ -17,13 +19,18 @@ export const HouseCard = ({ house, onPress }: HouseCardProps) => {
         style={styles.image} 
       />
       <View style={styles.content}>
-        <Text style={styles.price}>${house.rent.toLocaleString()}<Text style={styles.period}>/month</Text></Text>
+        <Text style={styles.price}>{formatInr(house.rent)}<Text style={styles.period}> / month</Text></Text>
         <Text style={styles.title} numberOfLines={1}>{house.title}</Text>
-        <Text style={styles.location}>{house.city}</Text>
+        <Text style={styles.location} numberOfLines={1}>{[house.addressLine1, house.city].filter(Boolean).join(', ') || house.city}</Text>
         
         <View style={styles.footer}>
-          <Text style={styles.tag}>{house.furnishing || 'Unspecified'}</Text>
-          <Text style={styles.deposit}>Dep: ${house.deposit.toLocaleString()}</Text>
+          <Text style={styles.tag}>{house.type || house.furnishing || 'Unspecified'}</Text>
+          <Text style={styles.deposit}>Deposit: {formatInr(house.deposit)}</Text>
+        </View>
+        <View style={styles.metaRow}>
+          <Text style={styles.meta}>{house.bedrooms ?? 1} bed</Text>
+          <Text style={styles.meta}>{house.bathrooms ?? 1} bath</Text>
+          {house.status ? <Text style={styles.meta}>{house.status.replaceAll('_', ' ')}</Text> : null}
         </View>
       </View>
     </TouchableOpacity>
@@ -74,6 +81,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  metaRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    flexWrap: 'wrap',
+    marginTop: SPACING.sm,
+  },
+  meta: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
+    backgroundColor: COLORS.background,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    borderRadius: BORDER_RADIUS.md,
   },
   tag: {
     backgroundColor: COLORS.background,

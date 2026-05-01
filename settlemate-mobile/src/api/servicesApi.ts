@@ -4,10 +4,27 @@ import { Service, ServiceBooking } from '../types/services';
 export const fetchServices = async (): Promise<Service[]> => {
   try {
     const response = await apiClient.get('/services');
-    // Ensure we always return an array (even if empty from backend)
-    // Filter out any null/undefined entries
-    const services = Array.isArray(response.data) ? response.data : [];
-    return services.length > 0 ? services : getMockServices();
+    // Handle different possible response formats from the backend
+    // common shapes: response.data (array), response.data.data (array), response.data.services (array)
+    let services: Service[] = [];
+
+    if (Array.isArray(response.data)) {
+      services = response.data;
+    } else if (Array.isArray(response.data?.data)) {
+      services = response.data.data;
+    } else if (Array.isArray(response.data?.services)) {
+      services = response.data.services;
+    }
+
+    console.log('Fetched services from backend:', services.length);
+    
+    // If backend returns real services, use them; otherwise fall back to mock
+    if (services.length > 0) {
+      return services;
+    }
+    
+    console.warn('No services from backend. Using mock data as fallback.');
+    return getMockServices();
   } catch (error) {
     console.warn('Backend request failed. Returning mock data.', error);
     // Always return mock data as fallback to ensure services are visible to all users

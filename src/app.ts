@@ -15,6 +15,7 @@ import { paymentRoutes } from './modules/payment';
 import { serviceRoutes } from './modules/service';
 import { setupSocket } from './socket';
 import path from 'path';
+import { uploadsRoutes } from './modules/uploads/uploads.routes';
 
 // Initialize Express app
 const app: Application = express();
@@ -102,6 +103,9 @@ app.use(`${API_PREFIX}/payments`, paymentRoutes);
 
 // Post Move-in Services routes
 app.use(`${API_PREFIX}/services`, serviceRoutes);
+
+// Uploads (images, files)
+app.use(`${API_PREFIX}/uploads`, uploadsRoutes);
 
 // ============================================
 // ERROR HANDLING

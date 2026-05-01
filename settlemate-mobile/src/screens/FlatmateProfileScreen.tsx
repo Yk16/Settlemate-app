@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,278 +9,241 @@ import {
   SafeAreaView,
   Alert,
   useWindowDimensions,
-  FlatList,
+  ActivityIndicator,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
 import { moderateScale } from '../utils/responsive';
-
-interface Flatmate {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  occupation: string;
-  roomNumber: string;
-  moveInDate: string;
-}
+import { 
+  getFlatmateProfile, 
+  updateFlatmateProfile, 
+  FlatmateProfile,
+  UpdateFlatmateProfileInput 
+} from '../api/flatmateApi';
 
 export const FlatmateProfileScreen = () => {
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
+  const isFocused = useIsFocused();
 
-  // Mock flatmates data
-  const [flatmates, setFlatmates] = useState<Flatmate[]>([
-    {
-      id: '1',
-      name: 'John Doe',
-      email: 'john@example.com',
-      phone: '+1234567890',
-      occupation: 'Software Engineer',
-      roomNumber: '101',
-      moveInDate: '2025-01-15',
-    },
-    {
-      id: '2',
-      name: 'Jane Smith',
-      email: 'jane@example.com',
-      phone: '+1234567891',
-      occupation: 'Designer',
-      roomNumber: '102',
-      moveInDate: '2025-02-20',
-    },
-  ]);
-
-  const [isAddingNew, setIsAddingNew] = useState(false);
-  const [newFlatmate, setNewFlatmate] = useState({
-    name: '',
-    email: '',
-    phone: '',
+  const [profile, setProfile] = useState<FlatmateProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formData, setFormData] = useState<UpdateFlatmateProfileInput>({
+    budget: 0,
+    lifestyle: [],
+    lookingFor: [],
     occupation: '',
-    roomNumber: '',
+    bio: '',
     moveInDate: '',
+    city: '',
+    state: '',
+    preferredLocation: '',
   });
 
-  const handleAddFlatmate = () => {
-    if (
-      !newFlatmate.name.trim() ||
-      !newFlatmate.email.trim() ||
-      !newFlatmate.phone.trim()
-    ) {
-      Alert.alert('Validation Error', 'Please fill all required fields');
-      return;
+  // Load profile when screen is focused
+  useEffect(() => {
+    if (isFocused) {
+      loadProfile();
     }
+  }, [isFocused]);
 
-    const flatmate: Flatmate = {
-      id: String(flatmates.length + 1),
-      ...newFlatmate,
-    };
-
-    setFlatmates([...flatmates, flatmate]);
-    setNewFlatmate({
-      name: '',
-      email: '',
-      phone: '',
-      occupation: '',
-      roomNumber: '',
-      moveInDate: '',
-    });
-    setIsAddingNew(false);
-    Alert.alert('Success', 'Flatmate profile added successfully!');
+  const loadProfile = async () => {
+    try {
+      setIsLoading(true);
+      const data = await getFlatmateProfile();
+      setProfile(data);
+      setFormData({
+        budget: data.budget || 0,
+        lifestyle: data.lifestyle || [],
+        lookingFor: data.lookingFor || [],
+        occupation: data.occupation || '',
+        bio: data.bio || '',
+        moveInDate: data.moveInDate || '',
+        city: data.city || '',
+        state: data.state || '',
+        preferredLocation: data.preferredLocation || '',
+      });
+    } catch (error) {
+      console.error('Error loading flatmate profile:', error);
+      Alert.alert('Error', 'Failed to load your flatmate profile. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleRemoveFlatmate = (id: string) => {
-    Alert.alert('Remove Flatmate', 'Are you sure you want to remove this flatmate?', [
-      { text: 'Cancel', onPress: () => {} },
-      {
-        text: 'Remove',
-        onPress: () => {
-          setFlatmates(flatmates.filter((fm) => fm.id !== id));
-          Alert.alert('Success', 'Flatmate profile removed successfully!');
-        },
-        style: 'destructive',
-      },
-    ]);
+  const handleSaveProfile = async () => {
+    try {
+      setIsSaving(true);
+      await updateFlatmateProfile(formData);
+      Alert.alert('Success', 'Your flatmate profile has been updated successfully!');
+      loadProfile();
+    } catch (error) {
+      console.error('Error saving flatmate profile:', error);
+      Alert.alert('Error', 'Failed to save your profile. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const renderFlatmateCard = ({ item }: { item: Flatmate }) => (
-    <View style={styles.flatmateCard}>
-      <View style={styles.flatmateHeader}>
-        <View style={styles.flatmateAvatar}>
-          <Text style={styles.flatmateAvatarText}>
-            {item.name
-              .split(' ')
-              .map((n) => n[0])
-              .join('')
-              .toUpperCase()}
-          </Text>
+  const updateFormField = (key: keyof UpdateFlatmateProfileInput, value: any) => {
+    setFormData({ ...formData, [key]: value });
+  };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: COLORS.background }]}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.loadingText}>Loading your profile...</Text>
         </View>
-        <View style={styles.flatmateHeaderInfo}>
-          <Text style={styles.flatmateName}>{item.name}</Text>
-          <Text style={styles.flatmateRole}>{item.occupation}</Text>
-        </View>
-        <TouchableOpacity
-          onPress={() => handleRemoveFlatmate(item.id)}
-          style={styles.removeButton}
-        >
-          <Ionicons name="close" size={20} color={COLORS.error} />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.flatmateDetails}>
-        <View style={styles.detailRow}>
-          <Ionicons name="mail-outline" size={16} color={COLORS.primary} />
-          <Text style={styles.detailText}>{item.email}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Ionicons name="call-outline" size={16} color={COLORS.primary} />
-          <Text style={styles.detailText}>{item.phone}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Ionicons name="home-outline" size={16} color={COLORS.primary} />
-          <Text style={styles.detailText}>Room {item.roomNumber}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Ionicons name="calendar-outline" size={16} color={COLORS.primary} />
-          <Text style={styles.detailText}>Moved in: {item.moveInDate}</Text>
-        </View>
-      </View>
-    </View>
-  );
-
-  const renderAddFlatmateForm = () => (
-    <View style={styles.formCard}>
-      <Text style={styles.formTitle}>Add New Flatmate</Text>
-
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Full Name *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter full name"
-          value={newFlatmate.name}
-          onChangeText={(text) =>
-            setNewFlatmate({ ...newFlatmate, name: text })
-          }
-          placeholderTextColor={COLORS.textMuted}
-        />
-      </View>
-
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Email *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter email"
-          value={newFlatmate.email}
-          onChangeText={(text) =>
-            setNewFlatmate({ ...newFlatmate, email: text })
-          }
-          keyboardType="email-address"
-          placeholderTextColor={COLORS.textMuted}
-        />
-      </View>
-
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Phone Number *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter phone number"
-          value={newFlatmate.phone}
-          onChangeText={(text) =>
-            setNewFlatmate({ ...newFlatmate, phone: text })
-          }
-          keyboardType="phone-pad"
-          placeholderTextColor={COLORS.textMuted}
-        />
-      </View>
-
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Occupation</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter occupation"
-          value={newFlatmate.occupation}
-          onChangeText={(text) =>
-            setNewFlatmate({ ...newFlatmate, occupation: text })
-          }
-          placeholderTextColor={COLORS.textMuted}
-        />
-      </View>
-
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Room Number</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter room number"
-          value={newFlatmate.roomNumber}
-          onChangeText={(text) =>
-            setNewFlatmate({ ...newFlatmate, roomNumber: text })
-          }
-          placeholderTextColor={COLORS.textMuted}
-        />
-      </View>
-
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Move-in Date</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="YYYY-MM-DD"
-          value={newFlatmate.moveInDate}
-          onChangeText={(text) =>
-            setNewFlatmate({ ...newFlatmate, moveInDate: text })
-          }
-          placeholderTextColor={COLORS.textMuted}
-        />
-      </View>
-
-      <View style={styles.formButtonContainer}>
-        <TouchableOpacity
-          style={[styles.formButton, { backgroundColor: COLORS.primary }]}
-          onPress={handleAddFlatmate}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.formButtonText}>Add Flatmate</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.formButton, { backgroundColor: COLORS.textMuted }]}
-          onPress={() => setIsAddingNew(false)}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.formButtonText}>Cancel</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: COLORS.background }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <Ionicons name="chevron-back" size={24} color={COLORS.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Flatmate Profiles</Text>
-        <TouchableOpacity
-          onPress={() => setIsAddingNew(!isAddingNew)}
-          style={styles.addButton}
-        >
-          <Ionicons name={isAddingNew ? 'close' : 'add'} size={24} color={COLORS.primary} />
-        </TouchableOpacity>
-      </View>
-
-      {isAddingNew && renderAddFlatmateForm()}
-
-      {/* Flatmates List */}
-      <FlatList
-        data={flatmates}
-        renderItem={renderFlatmateCard}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
-      />
+      >
+        <View style={styles.headerRow}>
+          <Text style={[styles.pageTitle, { fontSize: moderateScale(28) }]}>Flatmate Profile</Text>
+        </View>
+
+        {/* Profile Form */}
+        <View style={styles.formCard}>
+          {/* Budget */}
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Monthly Budget (₹)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter your budget"
+              value={formData.budget?.toString() || ''}
+              onChangeText={(text) => updateFormField('budget', parseInt(text) || 0)}
+              keyboardType="numeric"
+              placeholderTextColor={COLORS.textMuted}
+            />
+          </View>
+
+          {/* Occupation */}
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Occupation</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter your occupation"
+              value={formData.occupation || ''}
+              onChangeText={(text) => updateFormField('occupation', text)}
+              placeholderTextColor={COLORS.textMuted}
+            />
+          </View>
+
+          {/* Bio */}
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>About You</Text>
+            <TextInput
+              style={[styles.input, styles.bioInput]}
+              placeholder="Tell us about yourself..."
+              value={formData.bio || ''}
+              onChangeText={(text) => updateFormField('bio', text)}
+              multiline
+              numberOfLines={4}
+              placeholderTextColor={COLORS.textMuted}
+              textAlignVertical="top"
+            />
+          </View>
+
+          {/* Lifestyle Preferences */}
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Lifestyle Preferences</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="E.g., Early riser, quiet, social (comma-separated)"
+              value={formData.lifestyle?.join(', ') || ''}
+              onChangeText={(text) => updateFormField('lifestyle', text.split(',').map(s => s.trim()).filter(s => s))}
+              placeholderTextColor={COLORS.textMuted}
+            />
+          </View>
+
+          {/* Looking For */}
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Looking For in a Flatmate</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="E.g., quiet, tidy, professional (comma-separated)"
+              value={formData.lookingFor?.join(', ') || ''}
+              onChangeText={(text) => updateFormField('lookingFor', text.split(',').map(s => s.trim()).filter(s => s))}
+              placeholderTextColor={COLORS.textMuted}
+            />
+          </View>
+
+          {/* Move In Date */}
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Move-In Date</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="YYYY-MM-DD"
+              value={formData.moveInDate || ''}
+              onChangeText={(text) => updateFormField('moveInDate', text)}
+              placeholderTextColor={COLORS.textMuted}
+            />
+          </View>
+
+          {/* City */}
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>City</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter your city"
+              value={formData.city || ''}
+              onChangeText={(text) => updateFormField('city', text)}
+              placeholderTextColor={COLORS.textMuted}
+            />
+          </View>
+
+          {/* State */}
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>State</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter your state"
+              value={formData.state || ''}
+              onChangeText={(text) => updateFormField('state', text)}
+              placeholderTextColor={COLORS.textMuted}
+            />
+          </View>
+
+          {/* Preferred Location */}
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Preferred Location</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter your preferred location/area"
+              value={formData.preferredLocation || ''}
+              onChangeText={(text) => updateFormField('preferredLocation', text)}
+              placeholderTextColor={COLORS.textMuted}
+            />
+          </View>
+
+          {/* Save Button */}
+          <View style={styles.formButtonContainer}>
+            <TouchableOpacity
+              style={[styles.formButton, { backgroundColor: COLORS.primary }]}
+              onPress={handleSaveProfile}
+              activeOpacity={0.8}
+              disabled={isSaving}
+            >
+              {isSaving ? (
+                <ActivityIndicator size="small" color={COLORS.surface} />
+              ) : (
+                <Text style={styles.formButtonText}>Save Profile</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 };
@@ -289,111 +252,44 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  addButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    ...TYPOGRAPHY.h3,
-    fontWeight: '700',
-    color: COLORS.text,
+  container: {
     flex: 1,
-    marginLeft: SPACING.sm,
   },
-  listContent: {
+  contentContainer: {
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
+    paddingTop: SPACING.lg,
     paddingBottom: SPACING.xxl,
   },
-  flatmateCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.lg,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  flatmateHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: SPACING.lg,
-  },
-  flatmateAvatar: {
-    width: moderateScale(50),
-    height: moderateScale(50),
-    borderRadius: BORDER_RADIUS.round,
-    backgroundColor: COLORS.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: SPACING.md,
-  },
-  flatmateAvatarText: {
-    color: COLORS.surface,
-    fontWeight: '700',
-    fontSize: moderateScale(16),
-  },
-  flatmateHeaderInfo: {
+  loadingContainer: {
     flex: 1,
-  },
-  flatmateName: {
-    ...TYPOGRAPHY.body1,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  flatmateRole: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.textMuted,
-    marginTop: SPACING.xs,
-  },
-  removeButton: {
-    width: 40,
-    height: 40,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  flatmateDetails: {
     gap: SPACING.md,
   },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  detailText: {
+  loadingText: {
     ...TYPOGRAPHY.body2,
+    color: COLORS.textMuted,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: `${COLORS.primary}15`,
+  },
+  pageTitle: {
+    ...TYPOGRAPHY.h1,
     color: COLORS.text,
-    flex: 1,
+    letterSpacing: 0.8,
   },
   formCard: {
     backgroundColor: COLORS.surface,
-    margin: SPACING.md,
     padding: SPACING.lg,
     borderRadius: BORDER_RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-  },
-  formTitle: {
-    ...TYPOGRAPHY.h4,
-    fontWeight: '700',
-    color: COLORS.text,
     marginBottom: SPACING.lg,
   },
   formGroup: {
@@ -415,15 +311,18 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
     fontSize: moderateScale(16),
   },
+  bioInput: {
+    minHeight: moderateScale(100),
+    textAlignVertical: 'top',
+  },
   formButtonContainer: {
-    flexDirection: 'row',
-    gap: SPACING.md,
+    marginTop: SPACING.lg,
   },
   formButton: {
-    flex: 1,
     paddingVertical: SPACING.md,
     borderRadius: BORDER_RADIUS.lg,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   formButtonText: {
     ...TYPOGRAPHY.body2,

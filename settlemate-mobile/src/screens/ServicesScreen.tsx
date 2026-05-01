@@ -6,20 +6,24 @@ import {
   FlatList,
   ActivityIndicator,
   TouchableOpacity,
-  SafeAreaView,
   TextInput,
   ScrollView,
   Animated,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+import { Alert } from 'react-native';
 import { ServiceCard } from '../components/ServiceCard';
 import { ServiceSkeleton } from '../components/ServiceSkeleton';
 import { ServiceEmptyState } from '../components/ServiceEmptyState';
 import { Testimonial } from '../components/Testimonial';
 import { FAQAccordion } from '../components/FAQAccordion';
-import { fetchServices } from '../api/servicesApi';
+import { fetchServices, bookService } from '../api/servicesApi';
 import { Service, ServiceType } from '../types/services';
 import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
+import { useAuthStore } from '../store/authStore';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
+import { useWindowDimensions } from 'react-native';
 
 import { moderateScale, scale, verticalScale } from '../utils/responsive';
 
@@ -80,6 +84,10 @@ const FAQ_ITEMS = [
 ];
 
 export const ServicesScreen = () => {
+  const navigation = useNavigation<any>();
+  const { user } = useAuthStore();
+  const isFocused = useIsFocused();
+  const isVerifiedProvider = Boolean(user?.isProvider && user?.status === 'VERIFIED');
   const [services, setServices] = useState<Service[]>([]);
   const [filteredServices, setFilteredServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
@@ -104,6 +112,13 @@ export const ServicesScreen = () => {
       setRefreshing(false);
     }
   };
+
+  useEffect(() => {
+    if (isFocused) {
+      setLoading(true);
+      loadServices();
+    }
+  }, [isFocused]);
 
   // Handle search - just update the query, filtering happens via useMemo
   const handleSearch = (text: string) => {
@@ -145,7 +160,7 @@ export const ServicesScreen = () => {
 
   // Render header
   const renderHeader = () => (
-    <>
+    <View>
       <View style={styles.headerContainer}>
         <View style={styles.headerTop}>
           <View>
@@ -154,13 +169,22 @@ export const ServicesScreen = () => {
               {Array.isArray(filteredServices) ? filteredServices.length : 0} {Array.isArray(filteredServices) && filteredServices.length === 1 ? 'service' : 'services'} available
             </Text>
           </View>
-          <TouchableOpacity style={styles.notificationBtn}>
-            <Ionicons name="notifications-outline" size={24} color={COLORS.text} />
-            <View style={styles.notificationBadge} />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            {isVerifiedProvider ? (
+              <TouchableOpacity style={styles.addServiceBtn} onPress={() => navigation.navigate('AddService')}>
+                <Ionicons name="add" size={18} color={COLORS.surface} />
+                <Text style={styles.addServiceBtnText}>Add Service</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity style={styles.notificationBtn}>
+              <Ionicons name="notifications-outline" size={24} color={COLORS.text} />
+              <View style={styles.notificationBadge} />
+            </TouchableOpacity>
+          </View>
         </View>
+      </View>
 
-        <View style={styles.searchContainer}>
+      <View style={styles.searchContainer}>
           <View style={styles.searchBar}>
             <View style={styles.searchIcon}>
               <Ionicons name="search" size={20} color={COLORS.textMuted} />
@@ -234,7 +258,7 @@ export const ServicesScreen = () => {
             ))}
           </ScrollView>
         </View>
-      </View>
+
       {/* Featured Services Section */}
       {Array.isArray(filteredServices) && filteredServices.some((s) => s.isFeatured) && selectedCategory === 'All' && !searchQuery && (
         <View style={styles.featuredSection}>
@@ -262,12 +286,12 @@ export const ServicesScreen = () => {
           )}
         </View>
       )}
-    </>
+    </View>
   );
 
   // Render footer with testimonials and FAQ
   const renderFooter = () => (
-    <>
+    <View>
       {/* Testimonials Section */}
       {!loading && Array.isArray(filteredServices) && filteredServices.length > 0 && (
         <View style={styles.testimonialsSection}>
@@ -331,13 +355,13 @@ export const ServicesScreen = () => {
 
       {/* Bottom spacing */}
       <View style={styles.bottomSpacer} />
-    </>
+    </View>
   );
 
   if (loading && (!Array.isArray(filteredServices) || filteredServices.length === 0)) {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView style={styles.container}>
+        <ScrollView style={styles.container} contentContainerStyle={styles.flatListContent}>
           {renderHeader()}
           <View style={styles.skeletonsContainer}>
             {Array.from({ length: 3 }).map((_, i) => (
@@ -353,7 +377,21 @@ export const ServicesScreen = () => {
     <SafeAreaView style={styles.safeArea}>
       <FlatList
         data={filteredServices}
-        renderItem={({ item }) => <ServiceCard service={item} />}
+        renderItem={({ item }) => (
+          <ServiceCard
+            service={item}
+            onPress={() => navigation.navigate('ServiceDetails', { service: item })}
+            onBook={async () => {
+              try {
+                await bookService({ listingId: item.id, totalAmount: item.price });
+                Alert.alert('Booked', 'Service booked successfully');
+              } catch (err) {
+                console.error('Booking failed', err);
+                Alert.alert('Error', 'Failed to book service');
+              }
+            }}
+          />
+        )}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={renderHeader}
         ListFooterComponent={renderFooter()}
@@ -369,6 +407,12 @@ export const ServicesScreen = () => {
         refreshing={refreshing}
         onRefresh={handleRefresh}
       />
+
+      {isVerifiedProvider ? (
+        <TouchableOpacity style={styles.fab} onPress={() => navigation.navigate('AddService')}>
+          <Ionicons name="add" size={28} color={COLORS.surface} />
+        </TouchableOpacity>
+      ) : null}
     </SafeAreaView>
   );
 };
@@ -383,20 +427,25 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
   },
   flatListContent: {
-    paddingHorizontal: SPACING.lg,
-    paddingBottom: SPACING.lg,
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.xxl,
   },
 
   // Header
   headerContainer: {
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.lg,
-    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.md,
   },
   headerTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
   },
   headerGreeting: {
     ...TYPOGRAPHY.h1,
@@ -429,6 +478,19 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: BORDER_RADIUS.round,
     backgroundColor: COLORS.error,
+  },
+  addServiceBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: BORDER_RADIUS.lg,
+  },
+  addServiceBtnText: {
+    color: COLORS.surface,
+    fontWeight: '700',
+    marginLeft: 6,
   },
 
   // Hero Section
@@ -478,7 +540,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   searchIcon: {
-    marginRight: SPACING.sm,
+    marginRight: SPACING.md,
   },
   searchInput: {
     flex: 1,
@@ -490,6 +552,7 @@ const styles = StyleSheet.create({
   // Categories
   categoriesSection: {
     marginBottom: SPACING.lg,
+    marginTop: SPACING.sm,
   },
   sectionLabel: {
     ...TYPOGRAPHY.body1,
@@ -498,15 +561,14 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   categoriesScroll: {
-    marginHorizontal: -SPACING.lg,
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: 0,
   },
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.surface,
     borderRadius: BORDER_RADIUS.round,
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
     marginRight: SPACING.md,
     borderWidth: 1,
@@ -574,8 +636,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xxl,
   },
   testimonialsScroll: {
-    marginHorizontal: -SPACING.lg,
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SPACING.md,
   },
 
   // FAQ Section
@@ -638,5 +699,22 @@ const styles = StyleSheet.create({
   // Bottom spacing
   bottomSpacer: {
     height: SPACING.lg,
+  },
+  fab: {
+    position: 'absolute',
+    bottom: SPACING.lg,
+    right: SPACING.lg,
+    width: moderateScale(56),
+    height: moderateScale(56),
+    borderRadius: BORDER_RADIUS.round,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
   },
 });

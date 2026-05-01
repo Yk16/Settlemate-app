@@ -16,9 +16,10 @@ import { moderateScale, scale, verticalScale } from '../utils/responsive';
 interface ServiceCardProps {
   service: Service;
   onPress?: () => void;
+  onBook?: () => void;
 }
 
-export const ServiceCard = ({ service, onPress }: ServiceCardProps) => {
+export const ServiceCard = ({ service, onPress, onBook }: ServiceCardProps) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const shadowAnim = useRef(new Animated.Value(3)).current;
 
@@ -196,7 +197,7 @@ export const ServiceCard = ({ service, onPress }: ServiceCardProps) => {
                 </Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.bookBtn}>
+            <TouchableOpacity style={styles.bookBtn} onPress={onBook}>
               <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
             </TouchableOpacity>
           </View>

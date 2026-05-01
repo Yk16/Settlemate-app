@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
 import { HouseCard } from '../components/HouseCard';
 import { fetchHouses } from '../api/housingApi';
@@ -11,6 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 export const HomeScreen = () => {
   const { user } = useAuthStore();
+  const isFocused = useIsFocused();
+  const navigation = useNavigation<any>();
   const [houses, setHouses] = useState<House[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -29,9 +32,10 @@ export const HomeScreen = () => {
   const loadHouses = async () => {
     try {
       const data = await fetchHouses();
+      console.log('[HomeScreen] Fetched houses:', data.length, 'records');
       setHouses(data);
     } catch (error) {
-      console.error('Error fetching houses:', error);
+      console.error('[HomeScreen] Error fetching houses:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -39,8 +43,12 @@ export const HomeScreen = () => {
   };
 
   useEffect(() => {
-    loadHouses();
-  }, []);
+    if (isFocused) {
+      console.log('[HomeScreen] Screen focused, refetching houses...');
+      setLoading(true);
+      loadHouses();
+    }
+  }, [isFocused]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -138,7 +146,9 @@ export const HomeScreen = () => {
         <FlatList
           data={houses}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <HouseCard house={item} />}
+          renderItem={({ item }) => (
+            <HouseCard house={item} onPress={() => navigation.navigate('HouseDetails', { houseId: item.id })} />
+          )}
           contentContainerStyle={styles.listContainer}
           refreshing={refreshing}
           onRefresh={handleRefresh}

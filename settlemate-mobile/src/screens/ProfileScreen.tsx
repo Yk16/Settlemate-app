@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
   Alert,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
@@ -37,6 +38,7 @@ export const ProfileScreen = () => {
     profileUser?.email?.split('@')[0] ||
     'User';
   const userRole = getUserRole();
+  const isVerified = profileUser?.status === 'VERIFIED';
   const initials = displayName
     .split(' ')
     .slice(0, 2)
@@ -67,33 +69,26 @@ export const ProfileScreen = () => {
     };
   }, [isFocused]);
 
-  // Quick actions
+  // Profile actions
   const quickActions = [
-    {
-      id: 'edit',
-      label: 'Edit Profile',
-      icon: '✏️',
-      color: COLORS.primary,
-      onPress: () => navigation.navigate('EditProfile'),
-    },
     {
       id: 'transactions',
       label: 'Transaction History',
-      icon: '💳',
+      icon: 'card',
       color: '#10B981',
       onPress: () => navigation.navigate('TransactionHistory'),
     },
     {
       id: 'flatmate',
       label: 'Flatmate Profile',
-      icon: '👥',
+      icon: 'people',
       color: '#F59E0B',
       onPress: () => navigation.navigate('FlatmateProfile'),
     },
     {
       id: 'provider',
       label: 'Become Host/Provider',
-      icon: '🏠',
+      icon: 'home',
       color: '#8B5CF6',
       onPress: () => {
         if (!user?.isOwner && !user?.isProvider) {
@@ -106,14 +101,14 @@ export const ProfileScreen = () => {
     {
       id: 'help',
       label: 'Help & Support',
-      icon: '❓',
+      icon: 'help-circle',
       color: '#EC4899',
       onPress: () => navigation.navigate('HelpSupport'),
     },
     {
       id: 'logout',
       label: 'Logout',
-      icon: '🚪',
+      icon: 'log-out',
       color: COLORS.error,
       onPress: () => {
         Alert.alert('Logout', 'Are you sure you want to logout?', [
@@ -135,13 +130,13 @@ export const ProfileScreen = () => {
   const roleFontSize = moderateScale(12);
   const actionIconSize = moderateScale(32);
   const actionLabelSize = moderateScale(14);
-
+  const dynamicPadding = width > 400 ? SPACING.lg : SPACING.md;
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, { paddingHorizontal: dynamicPadding }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerRow}>
@@ -164,6 +159,10 @@ export const ProfileScreen = () => {
             <View style={styles.userTextColumn}>
               <Text style={[styles.username, { fontSize: usernameFontSize }]} numberOfLines={1}>
                 {displayName}
+              </Text>
+
+              <Text style={styles.userHandle} numberOfLines={1}>
+                {profileUser?.email?.split('@')[0] || 'user'}
               </Text>
 
               <View
@@ -195,7 +194,7 @@ export const ProfileScreen = () => {
 
         <View style={styles.quickActionsContainer}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Quick Actions</Text>
+            <Text style={styles.sectionTitle}>Profile Options</Text>
           </View>
 
           <View style={styles.actionList}>
@@ -206,13 +205,13 @@ export const ProfileScreen = () => {
                 onPress={action.onPress}
                 activeOpacity={0.75}
               >
-                <View style={[styles.actionIconContainer, { backgroundColor: `${action.color}15` }]}>
-                  <Text style={[styles.actionIcon, { fontSize: actionIconSize }]}>{action.icon}</Text>
+                <View style={[styles.actionIconContainer, { backgroundColor: `${action.color}15` }]}> 
+                  <Ionicons name={action.icon as any} size={actionIconSize * 0.8} color={action.color} />
                 </View>
                 <Text style={[styles.actionLabel, { fontSize: actionLabelSize }]} numberOfLines={1}>
                   {action.label}
                 </Text>
-                <Text style={styles.actionChevron}>›</Text>
+                <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
               </TouchableOpacity>
             ))}
           </View>
@@ -232,8 +231,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.md,
+    paddingTop: SPACING.lg,
     paddingBottom: SPACING.xxl,
   },
 
@@ -241,7 +239,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: `${COLORS.primary}15`,
   },
   headerTitle: {
     ...TYPOGRAPHY.h1,
@@ -261,9 +262,9 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.1,
     shadowRadius: 12,
-    elevation: 3,
+    elevation: 4,
     alignSelf: 'stretch',
   },
   userCardTopRow: {
@@ -289,9 +290,14 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   username: {
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.text,
     marginBottom: SPACING.xs,
+  },
+  userHandle: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
+    marginBottom: SPACING.sm,
   },
   roleTag: {
     alignSelf: 'flex-start',
@@ -305,6 +311,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textTransform: 'capitalize',
   },
+  verificationBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    borderRadius: BORDER_RADIUS.round,
+    marginBottom: SPACING.xs,
+  },
+  verificationBadgeText: {
+    ...TYPOGRAPHY.caption,
+    fontWeight: '700',
+  },
   userEmail: {
     ...TYPOGRAPHY.caption,
     color: COLORS.textMuted,
@@ -312,11 +332,30 @@ const styles = StyleSheet.create({
     maxWidth: '90%',
     textAlign: 'left',
   },
+  editProfileButton: {
+    marginTop: SPACING.lg,
+    borderRadius: BORDER_RADIUS.xl,
+    backgroundColor: COLORS.primary,
+    paddingVertical: SPACING.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 5,
+  },
+  editProfileButtonText: {
+    ...TYPOGRAPHY.h3,
+    color: COLORS.surface,
+    fontWeight: '700',
+  },
 
   quickActionsContainer: {
+    marginTop: SPACING.lg,
     backgroundColor: COLORS.surface,
     borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.md,
+    padding: SPACING.lg,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.08,
@@ -326,7 +365,8 @@ const styles = StyleSheet.create({
   },
 
   sectionHeader: {
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.lg,
+    paddingBottom: SPACING.md,
   },
   sectionTitle: {
     ...TYPOGRAPHY.h3,
@@ -340,9 +380,10 @@ const styles = StyleSheet.create({
   actionItem: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-start',
     minHeight: verticalScale(56),
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
     borderRadius: BORDER_RADIUS.lg,
     backgroundColor: COLORS.background,
     borderWidth: 1,

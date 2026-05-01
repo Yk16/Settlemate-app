@@ -5,11 +5,15 @@ export interface User {
   id: string;
   email: string;
   name?: string;
+  phone?: string;
   firstName?: string;
   lastName?: string;
   isAdmin: boolean;
   isOwner: boolean;
   isProvider: boolean;
+  status?: 'PENDING' | 'VERIFIED' | 'BLOCKED';
+  aadhaarVerified?: boolean;
+  panVerified?: boolean;
 }
 
 interface AuthState {
@@ -19,6 +23,7 @@ interface AuthState {
   login: (user: User, token: string) => Promise<void>;
   logout: () => Promise<void>;
   restoreSession: () => Promise<void>;
+  handleAuthError: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -53,5 +58,13 @@ export const useAuthStore = create<AuthState>((set) => ({
       console.error('Session restoral error:', error);
       set({ isLoading: false });
     }
+  },
+
+  handleAuthError: async () => {
+    console.log('Handling authentication error - clearing session');
+    await AsyncStorage.removeItem('accessToken');
+    await AsyncStorage.removeItem('refreshToken');
+    await AsyncStorage.removeItem('user');
+    set({ user: null, accessToken: null, isLoading: false });
   },
 }));
