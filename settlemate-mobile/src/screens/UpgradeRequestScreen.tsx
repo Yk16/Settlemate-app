@@ -7,18 +7,18 @@ import {
   Alert,
   TouchableOpacity,
   ActivityIndicator,
-  SafeAreaView,
   ScrollView,
-  useWindowDimensions,
+  Image,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import apiClient from '../api/client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useAuthStore } from '../store/authStore';
 import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
 import { moderateScale } from '../utils/responsive';
 
@@ -31,7 +31,7 @@ const upgradeSchema = z.object({
 type UpgradeFormData = z.infer<typeof upgradeSchema>;
 
 export const UpgradeRequestScreen = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const [isLoading, setIsLoading] = useState(false);
   const [selectedRole, setSelectedRole] = useState<'owner' | 'provider'>('owner');
 
@@ -40,41 +40,100 @@ export const UpgradeRequestScreen = () => {
     defaultValues: {
       documentType: 'aadhaar',
       documentNumber: '',
-      documentImage: 'https://placeholder.com/mock-doc-image.jpg', // Mock URL as requested
+      documentImage: '',
     }
   });
 
   const selectedType = watch('documentType');
+  const documentImage = watch('documentImage');
+
+  const pickImage = async (useCamera: boolean) => {
+    const permissionMethod = useCamera
+      ? ImagePicker.requestCameraPermissionsAsync
+      : ImagePicker.requestMediaLibraryPermissionsAsync;
+
+    const { status } = await permissionMethod();
+    if (status !== 'granted') {
+      Alert.alert('Permission Required', `${useCamera ? 'Camera' : 'Gallery'} permission is needed to upload documents.`);
+      return;
+    }
+
+    const launchMethod = useCamera
+      ? ImagePicker.launchCameraAsync
+      : ImagePicker.launchImageLibraryAsync;
+
+    const result = await launchMethod({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 0.8,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      if (asset.base64) {
+        const base64Prefix = `data:${asset.mimeType || 'image/jpeg'};base64,`;
+        setValue('documentImage', base64Prefix + asset.base64, { shouldValidate: true });
+      } else {
+        setValue('documentImage', asset.uri, { shouldValidate: true });
+      }
+    }
+  };
+
+  const showImageOptions = () => {
+    Alert.alert('Upload Document', 'Choose how you want to upload your document', [
+      { text: 'Take Photo', onPress: () => pickImage(true) },
+      { text: 'Choose from Gallery', onPress: () => pickImage(false) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
 
   const onSubmit = async (data: UpgradeFormData) => {
-    // Navigate into KYC flows based on selectedRole
-    if (selectedRole === 'owner') {
-      navigation.navigate('OwnerKyc' as never);
-      return;
+    setIsLoading(true);
+    try {
+      await apiClient.post('/users/upgrade-request', {
+        documentType: data.documentType,
+        documentNumber: data.documentNumber,
+        documentImage: data.documentImage,
+        role: selectedRole,
+      });
+      await AsyncStorage.setItem('pendingUpgradeRole', selectedRole);
+      Alert.alert(
+        'Success',
+        'KYC request submitted. You will be notified after verification.',
+        [{ text: 'OK', onPress: () => navigation.navigate('ProfileHome') }],
+      );
+    } catch (err: any) {
+      console.error(err);
+      Alert.alert(
+        'Error',
+        err.response?.data?.error?.message || 'Failed to submit request',
+      );
+    } finally {
+      setIsLoading(false);
     }
-    if (selectedRole === 'provider') {
-      navigation.navigate('ProviderKyc' as never);
-      return;
-    }
-    Alert.alert('Error', 'Please select a valid role to proceed.');
   };
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: COLORS.background }]}>
+      {/* Fixed Header */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="chevron-back" size={24} color={COLORS.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Become Host/Provider</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerRow}>
-          <Text style={[styles.pageTitle, { fontSize: moderateScale(28) }]}>Become Host/Provider</Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Profile' as never)}
-            style={styles.backButton}
-          >
-            <Ionicons name="close" size={24} color={COLORS.text} />
-          </TouchableOpacity>
-        </View>
 
         {/* Verification Type */}
         <View style={styles.section}>
@@ -122,51 +181,89 @@ export const UpgradeRequestScreen = () => {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Document Type</Text>
           <View style={styles.tabContainer}>
-          <TouchableOpacity
-            style={[styles.tab, selectedType === 'aadhaar' && styles.activeTab]}
-          onPress={() => setValue('documentType', 'aadhaar')}
-          >
-            <Text style={[styles.tabText, selectedType === 'aadhaar' && styles.activeTabText]}>Aadhaar</Text>
-        </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.tab, selectedType === 'pan' && styles.activeTab]}
-          onPress={() => setValue('documentType', 'pan')}
-          >
-            <Text style={[styles.tabText, selectedType === 'pan' && styles.activeTabText]}>PAN</Text>
-        </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.tab, selectedType === 'aadhaar' && styles.activeTab]}
+              onPress={() => setValue('documentType', 'aadhaar')}
+            >
+              <Ionicons name="card-outline" size={20} color={selectedType === 'aadhaar' ? COLORS.surface : COLORS.text} />
+              <Text style={[styles.tabText, selectedType === 'aadhaar' && styles.activeTabText]}>Aadhaar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.tab, selectedType === 'pan' && styles.activeTab]}
+              onPress={() => setValue('documentType', 'pan')}
+            >
+              <Ionicons name="card-outline" size={20} color={selectedType === 'pan' ? COLORS.surface : COLORS.text} />
+              <Text style={[styles.tabText, selectedType === 'pan' && styles.activeTabText]}>PAN</Text>
+            </TouchableOpacity>
           </View>
           {errors.documentType && <Text style={styles.errorText}>{errors.documentType.message}</Text>}
         </View>
 
         {/* Document Number Section */}
         <View style={styles.section}>
-          <Text style={styles.label}>Document Number</Text>
+          <Text style={styles.sectionTitle}>Document Number</Text>
           <Controller
-        control={control}
-        name="documentNumber"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput
+            control={control}
+            name="documentNumber"
+            render={({ field: { onChange, onBlur, value } }) => (
+              <TextInput
                 style={[styles.input, errors.documentNumber && styles.inputError]}
-            onBlur={onBlur}
-            onChangeText={onChange}
-            value={value}
-            placeholder="Enter document number"
-            autoCapitalize="characters"
+                onBlur={onBlur}
+                onChangeText={onChange}
+                value={value}
+                placeholder="Enter document number"
+                autoCapitalize="characters"
                 placeholderTextColor={COLORS.textMuted}
+              />
+            )}
           />
-        )}
-      />
           {errors.documentNumber && <Text style={styles.errorText}>{errors.documentNumber.message}</Text>}
+        </View>
+
+        {/* Document Upload Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Document Image *</Text>
+          <Controller
+            control={control}
+            name="documentImage"
+            render={({ field: { value } }) => (
+              <>
+                {value ? (
+                  <View style={styles.previewContainer}>
+                    <Image
+                      source={{ uri: value }}
+                      style={styles.previewImage}
+                      resizeMode="cover"
+                    />
+                    <TouchableOpacity
+                      style={styles.removeBtn}
+                      onPress={() => setValue('documentImage', '', { shouldValidate: true })}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="close-circle" size={28} color={COLORS.error} />
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity style={styles.uploadButton} onPress={showImageOptions} activeOpacity={0.7}>
+                    <Ionicons name="cloud-upload-outline" size={36} color={COLORS.primary} />
+                    <Text style={styles.uploadText}>Tap to upload document</Text>
+                    <Text style={styles.uploadHint}>Take a photo or choose from gallery</Text>
+                  </TouchableOpacity>
+                )}
+              </>
+            )}
+          />
+          {errors.documentImage && <Text style={styles.errorText}>{errors.documentImage.message}</Text>}
         </View>
 
         {/* Submit Button */}
         <View style={styles.submitContainer}>
-        {isLoading ? (
+          {isLoading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={COLORS.primary} />
               <Text style={styles.loadingText}>Submitting request...</Text>
             </View>
-        ) : (
+          ) : (
             <TouchableOpacity
               style={[styles.submitButton, { backgroundColor: COLORS.primary }]}
               onPress={handleSubmit(onSubmit)}
@@ -176,8 +273,8 @@ export const UpgradeRequestScreen = () => {
                 {selectedRole === 'owner' ? 'Submit Owner KYC Request' : 'Submit Provider KYC Request'}
               </Text>
             </TouchableOpacity>
-        )}
-      </View>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -195,20 +292,15 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.lg,
     paddingBottom: SPACING.xxl,
   },
-  headerRow: {
+  header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: SPACING.lg,
-    paddingBottom: SPACING.md,
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    backgroundColor: COLORS.background,
     borderBottomWidth: 1,
-    borderBottomColor: `${COLORS.primary}15`,
-  },
-  pageTitle: {
-    ...TYPOGRAPHY.h1,
-    color: COLORS.text,
-    letterSpacing: 0.8,
-    flex: 1,
+    borderBottomColor: COLORS.border,
   },
   backButton: {
     width: 40,
@@ -216,19 +308,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  infoCard: {
-    backgroundColor: `${COLORS.primary}15`,
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.md,
-    marginBottom: SPACING.lg,
-    alignItems: 'flex-start',
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.primary,
-  },
-  infoText: {
-    ...TYPOGRAPHY.body2,
-    color: COLORS.primary,
-    fontWeight: '500',
+  headerTitle: {
+    ...TYPOGRAPHY.h3,
+    fontWeight: '700',
+    color: COLORS.text,
   },
   roleGrid: {
     flexDirection: 'row',
@@ -244,11 +327,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: moderateScale(128),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
   },
   roleCardActive: {
     backgroundColor: COLORS.primary,
@@ -283,24 +361,21 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     marginBottom: SPACING.sm,
   },
-  label: {
-    ...TYPOGRAPHY.body2,
-    fontWeight: '600',
-    color: COLORS.text,
-    marginBottom: SPACING.sm,
-  },
   tabContainer: {
     flexDirection: 'row',
     gap: SPACING.sm,
   },
   tab: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.md,
     borderWidth: 2,
     borderColor: COLORS.border,
     borderRadius: BORDER_RADIUS.lg,
-    alignItems: 'center',
     backgroundColor: COLORS.surface,
   },
   activeTab: {
@@ -334,6 +409,42 @@ const styles = StyleSheet.create({
     color: COLORS.error,
     marginTop: SPACING.xs,
   },
+  uploadButton: {
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    borderStyle: 'dashed',
+    borderRadius: BORDER_RADIUS.lg,
+    paddingVertical: SPACING.xl,
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+  },
+  uploadText: {
+    ...TYPOGRAPHY.body2,
+    fontWeight: '600',
+    color: COLORS.primary,
+    marginTop: SPACING.sm,
+  },
+  uploadHint: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
+    marginTop: SPACING.xs,
+  },
+  previewContainer: {
+    position: 'relative',
+    borderRadius: BORDER_RADIUS.lg,
+    overflow: 'hidden',
+  },
+  previewImage: {
+    width: '100%',
+    height: moderateScale(200),
+    borderRadius: BORDER_RADIUS.lg,
+    backgroundColor: COLORS.border,
+  },
+  removeBtn: {
+    position: 'absolute',
+    top: SPACING.xs,
+    right: SPACING.xs,
+  },
   submitContainer: {
     marginTop: SPACING.lg,
     marginBottom: SPACING.lg,
@@ -352,11 +463,6 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.lg,
     borderRadius: BORDER_RADIUS.lg,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 5,
   },
   submitButtonText: {
     ...TYPOGRAPHY.body1,

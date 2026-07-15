@@ -22,7 +22,7 @@ export const changePasswordSchema = z.object({
 export const kycSubmitSchema = z.object({
     documentType: z.enum(['aadhaar', 'pan']),
     documentNumber: z.string().min(1, 'Document number is required'),
-    documentImage: z.string().url('Invalid document image URL'),
+    documentImage: z.string().url('Invalid document image URL').optional().or(z.literal('')),
 });
 
 // Admin: Update user status

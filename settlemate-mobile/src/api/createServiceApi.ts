@@ -7,6 +7,8 @@ export interface CreateServiceInput {
   price: number;
   pricingModel?: 'PER_MONTH' | 'PER_JOB' | 'ONE_TIME';
   images?: string[];
+  city?: string;
+  state?: string;
 }
 
 export const createService = async (service: CreateServiceInput) => {

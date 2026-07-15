@@ -359,6 +359,9 @@ model ServiceProvider {
   pricingModel String  @default("PER_MONTH") // PER_MONTH | PER_JOB | ONE_TIME
   images       String  @default("[]") // JSON array
   
+  city  String?
+  state String?
+  
   status       String  @default("PENDING") // PENDING | APPROVED | REJECTED
   rejectionReason String? // Reason if rejected
 

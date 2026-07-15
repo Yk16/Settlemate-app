@@ -86,6 +86,7 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
             </View>
             <View style={styles.labelContainer}>
               <Text
+                numberOfLines={1}
                 style={[
                   styles.labelText,
                   {
@@ -141,6 +142,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 4,
+    flexShrink: 0,
   },
   label: {
     justifyContent: 'center',

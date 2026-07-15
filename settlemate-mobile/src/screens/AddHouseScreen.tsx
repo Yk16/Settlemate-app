@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator, SafeAreaView, Image, useWindowDimensions, Platform } from "react-native";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator, SafeAreaView, Image, useWindowDimensions, Platform, BackHandler } from "react-native";
+import { useNavigation, useRoute, useIsFocused } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from 'expo-image-picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -149,6 +149,18 @@ export const AddHouseScreen = () => {
   const editingHouseId = useMemo(() => route?.params?.house?.id ?? route?.params?.houseId, [route?.params]);
   const passedHouse = route?.params?.house as House | undefined;
 
+  const isFocused = useIsFocused();
+
+  useEffect(() => {
+    if (!isFocused) return;
+    const onBackPress = () => {
+      navigation.navigate('Property Listing');
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [isFocused, navigation]);
+
   useEffect(() => {
     if (passedHouse) {
       setFormData(normalizeHouseToForm(passedHouse));
@@ -294,13 +306,18 @@ export const AddHouseScreen = () => {
 
   return (
     <SafeAreaView style={styles.container}>
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Property Listing')}
+          style={styles.backButton}
+        >
+          <Ionicons name="chevron-back" size={24} color={COLORS.text} />
+        </TouchableOpacity>
+        <Text style={styles.topBarTitle}>{editingHouseId ? 'Edit Property' : 'Add Property'}</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Text style={styles.title}>{editingHouseId ? "Edit Property" : "List Your Property"}</Text>
-          <Text style={styles.subtitle}>
-            {editingHouseId ? "Update the listing details below" : "Fill in the details below to add your property"}
-          </Text>
-        </View>
 
         <View style={styles.formContainer}>
           <Text style={styles.label}>Property Title *</Text>
@@ -470,7 +487,7 @@ export const AddHouseScreen = () => {
               }
 
               const result = await ImagePicker.launchImageLibraryAsync({
-                mediaTypes: ImagePicker.MediaTypeOptions.Images,
+                mediaTypes: ['images'],
                 allowsEditing: true,
                 quality: 0.7,
               });
@@ -545,10 +562,24 @@ export const AddHouseScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xl,
+    backgroundColor: COLORS.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  topBarTitle: { ...TYPOGRAPHY.h3, fontWeight: '700', color: COLORS.text },
   scrollContent: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.md, paddingBottom: SPACING.xl },
-  header: { marginBottom: SPACING.lg },
-  title: { ...TYPOGRAPHY.h2, color: COLORS.text, marginBottom: SPACING.xs },
-  subtitle: { ...TYPOGRAPHY.body2, color: COLORS.textMuted },
   formContainer: { marginBottom: SPACING.xl },
   label: { ...TYPOGRAPHY.body1, color: COLORS.text, marginBottom: SPACING.xs, fontWeight: "600" },
   input: {

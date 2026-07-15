@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   Alert,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -143,20 +144,36 @@ export const ProfileScreen = () => {
           <Text style={[styles.headerTitle, { fontSize: headerFontSize }]}>Profile</Text>
         </View>
 
-        <View style={styles.userCardContainer}>
+        <TouchableOpacity style={styles.userCardContainer} onPress={() => navigation.navigate('EditProfile')} activeOpacity={0.8}>
           <View style={styles.userCardTopRow}>
-            <View
-              style={[
-                styles.userAvatarPlaceholder,
-                { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 },
-              ]}
+            <TouchableOpacity
+              onPress={() => navigation.navigate('EditProfile')}
+              activeOpacity={0.7}
             >
-              <Text style={[styles.avatarInitials, { fontSize: avatarSize * 0.4 }]}>
-                {initials || 'U'}
-              </Text>
-            </View>
+              <View
+                style={[
+                  styles.userAvatarPlaceholder,
+                  { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 },
+                ]}
+              >
+                {profileUser?.avatar ? (
+                  <Image
+                    source={{ uri: profileUser.avatar }}
+                    style={{ width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 }}
+                  />
+                ) : (
+                  <Text style={[styles.avatarInitials, { fontSize: avatarSize * 0.4 }]}>
+                    {initials || 'U'}
+                  </Text>
+                )}
+              </View>
+            </TouchableOpacity>
 
-            <View style={styles.userTextColumn}>
+            <TouchableOpacity
+              style={styles.userTextColumn}
+              onPress={() => navigation.navigate('EditProfile')}
+              activeOpacity={0.7}
+            >
               <Text style={[styles.username, { fontSize: usernameFontSize }]} numberOfLines={1}>
                 {displayName}
               </Text>
@@ -188,9 +205,9 @@ export const ProfileScreen = () => {
                   {user.email}
                 </Text>
               )}
-            </View>
+            </TouchableOpacity>
           </View>
-        </View>
+        </TouchableOpacity>
 
         <View style={styles.quickActionsContainer}>
           <View style={styles.sectionHeader}>

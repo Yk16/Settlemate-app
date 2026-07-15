@@ -18,6 +18,8 @@ import {
     OTPRequestInput,
     OTPVerifyInput,
     OAuthInput,
+    PasswordResetRequestInput,
+    PasswordResetInput,
 } from './auth.schema';
 
 const SALT_ROUNDS = 12;
@@ -92,12 +94,15 @@ export class AuthService {
     }
 
     /**
-     * Login with email and password
+     * Login with email, phone, or username
      */
     async login(input: LoginInput) {
         const { email, password } = input;
 
-        const user = await prisma.user.findUnique({ where: { email } });
+        const isEmail = email.includes('@');
+        const user = isEmail
+            ? await prisma.user.findUnique({ where: { email } })
+            : await prisma.user.findUnique({ where: { phone: email } });
         if (!user || !user.passwordHash) {
             throw new UnauthorizedError('Invalid credentials');
         }
@@ -301,6 +306,77 @@ export class AuthService {
         console.log(`[OAuth] Verifying ${provider} token: ${token.substring(0, 10)}...`);
 
         throw new ValidationError('OAuth not yet implemented. Use email/password or OTP login.');
+    }
+
+    /**
+     * Request password reset - generates a reset token
+     */
+    async requestPasswordReset(input: PasswordResetRequestInput) {
+        const { email } = input;
+
+        const user = await prisma.user.findUnique({ where: { email } });
+        if (!user) {
+            // Don't reveal if email exists
+            return { message: 'If the email is registered, a reset link has been sent.' };
+        }
+
+        // Generate reset token
+        const crypto = require('crypto');
+        const resetToken = crypto.randomBytes(32).toString('hex');
+        const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+        // Store token in a password reset record or use OTPCode model
+        await prisma.oTPCode.create({
+            data: {
+                code: resetToken,
+                phone: user.phone || email,
+                purpose: 'PASSWORD_RESET',
+                expiresAt: resetExpires,
+                userId: user.id,
+            },
+        });
+
+        // TODO: Send email with reset link
+        console.log(`[Password Reset] Token for ${email}: ${resetToken}`);
+
+        return { message: 'If the email is registered, a reset link has been sent.' };
+    }
+
+    /**
+     * Reset password using a valid reset token
+     */
+    async resetPassword(input: PasswordResetInput) {
+        const { token, newPassword } = input;
+
+        const otpRecord = await prisma.oTPCode.findFirst({
+            where: {
+                code: token,
+                purpose: 'PASSWORD_RESET',
+                verified: false,
+                expiresAt: { gte: new Date() },
+            },
+        });
+
+        if (!otpRecord) {
+            throw new ValidationError('Invalid or expired reset token');
+        }
+
+        // Hash new password
+        const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+        // Update user password
+        await prisma.user.update({
+            where: { id: otpRecord.userId! },
+            data: { passwordHash },
+        });
+
+        // Mark token as used
+        await prisma.oTPCode.update({
+            where: { id: otpRecord.id },
+            data: { verified: true },
+        });
+
+        return { message: 'Password has been reset successfully.' };
     }
 
     // Helper methods

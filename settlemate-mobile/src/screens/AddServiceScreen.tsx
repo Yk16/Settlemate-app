@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator, SafeAreaView } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator, SafeAreaView, Image, BackHandler } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
+import * as ImagePicker from 'expo-image-picker';
 import { useAuthStore } from '../store/authStore';
 import { createService, CreateServiceInput } from '../api/createServiceApi';
+import { uploadImages } from '../api/uploadApi';
 import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
 import { moderateScale, verticalScale } from '../utils/responsive';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +13,17 @@ import { Ionicons } from '@expo/vector-icons';
 export const AddServiceScreen = () => {
   const navigation = useNavigation<any>();
   const { user } = useAuthStore();
+  const isFocused = useIsFocused();
+
+  useEffect(() => {
+    if (!isFocused) return;
+    const onBackPress = () => {
+      navigation.navigate('Services');
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [isFocused, navigation]);
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState<CreateServiceInput>({
     type: 'MAID',
@@ -18,10 +31,72 @@ export const AddServiceScreen = () => {
     description: '',
     price: 0,
     pricingModel: 'PER_MONTH',
+    images: [''],
+    city: '',
+    state: '',
   });
 
   const handleInputChange = (key: keyof CreateServiceInput, value: any) => {
     setFormData(prev => ({ ...prev, [key]: value }));
+  };
+
+  const addImageField = () => {
+    setFormData((prev) => ({ ...prev, images: [...(prev.images ?? []), ''] }));
+  };
+
+  const updateImageField = (index: number, value: string) => {
+    setFormData((prev) => {
+      const nextImages = [...(prev.images ?? [])];
+      nextImages[index] = value;
+      return { ...prev, images: nextImages };
+    });
+  };
+
+  const removeImageField = (index: number) => {
+    setFormData((prev) => {
+      const nextImages = (prev.images ?? []).filter((_, currentIndex) => currentIndex !== index);
+      return { ...prev, images: nextImages.length ? nextImages : [''] };
+    });
+  };
+
+  const pickAndUploadImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Permission required', 'Please allow photo library access to upload images');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 0.7,
+    });
+
+    if (result.canceled) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const uri = result.assets?.[0]?.uri;
+      if (!uri) {
+        Alert.alert('Upload failed', 'No image selected');
+        return;
+      }
+
+      const uploaded = await uploadImages([uri]);
+      if (uploaded.length) {
+        setFormData((prev) => ({
+          ...prev,
+          images: [...(prev.images ?? []).filter(Boolean), uploaded[0]],
+        }));
+      }
+    } catch (error) {
+      console.error('Image upload failed', error);
+      Alert.alert('Upload failed', 'Unable to upload image');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const onSubmit = async () => {
@@ -42,10 +117,13 @@ export const AddServiceScreen = () => {
 
     setLoading(true);
     try {
-      const response = await createService(formData);
+      const response = await createService({
+        ...formData,
+        images: (formData.images ?? []).map((image) => image.trim()).filter(Boolean),
+      });
       console.log('Service created:', response);
       Alert.alert('Success', 'Service created successfully!', [
-        { text: 'OK', onPress: () => navigation.goBack() }
+        { text: 'OK', onPress: () => navigation.navigate('Services') }
       ]);
     } catch (err: any) {
       console.error('Submit error', err);
@@ -115,11 +193,18 @@ export const AddServiceScreen = () => {
 
   return (
     <SafeAreaView style={styles.container}>
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Services')}
+          style={styles.backButton}
+        >
+          <Ionicons name="chevron-back" size={24} color={COLORS.text} />
+        </TouchableOpacity>
+        <Text style={styles.topBarTitle}>Add Service</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Add Your Service</Text>
-          <Text style={styles.subtitle}>Fill in the details below to list your service</Text>
-        </View>
 
         <View style={styles.formContainer}>
           {/* Service Type */}
@@ -181,6 +266,65 @@ export const AddServiceScreen = () => {
             </Picker>
           </View>
 
+          {/* Service Location */}
+          <Text style={styles.sectionLabel}>Service Location</Text>
+          <Text style={styles.sectionHint}>Let customers know where you are available</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="City (e.g. Mumbai)"
+            value={formData.city}
+            onChangeText={(v) => handleInputChange('city', v)}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="State (e.g. Maharashtra)"
+            value={formData.state}
+            onChangeText={(v) => handleInputChange('state', v)}
+          />
+
+          {/* Service Photos */}
+          <Text style={styles.label}>Service Photos</Text>
+          <View style={styles.photoActions}>
+            <TouchableOpacity style={styles.secondaryButton} onPress={pickAndUploadImage}>
+              <Ionicons name="image" size={18} color={COLORS.primary} />
+              <Text style={styles.secondaryButtonText}>Pick & upload photo</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.secondaryButton} onPress={addImageField}>
+              <Ionicons name="add" size={18} color={COLORS.primary} />
+              <Text style={styles.secondaryButtonText}>Add photo URL</Text>
+            </TouchableOpacity>
+          </View>
+
+          {(formData.images ?? []).map((image, index) => (
+            <View key={`service-image-${index}`} style={styles.imageRow}>
+              <TextInput
+                style={[styles.input, styles.imageInput]}
+                placeholder={index === 0 ? 'Paste image URL or upload above' : 'Additional image URL'}
+                value={image}
+                onChangeText={(value) => updateImageField(index, value)}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {(formData.images ?? []).length > 1 && (
+                <TouchableOpacity style={styles.removeImageButton} onPress={() => removeImageField(index)}>
+                  <Ionicons name="trash-outline" size={18} color={COLORS.error} />
+                </TouchableOpacity>
+              )}
+            </View>
+          ))}
+
+          <View style={styles.thumbRow}>
+            {(formData.images ?? []).filter(Boolean).map((uri, index) => (
+              <View key={`${index}-${uri}`} style={styles.thumbWrap}>
+                <Image source={{ uri }} style={styles.thumb} />
+                <TouchableOpacity style={styles.thumbRemove} onPress={() => removeImageField(index)}>
+                  <Ionicons name="close" size={14} color={COLORS.surface} />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+
           {/* Submit */}
           <TouchableOpacity 
             style={[styles.button, loading && { opacity: 0.6 }]}
@@ -201,12 +345,31 @@ export const AddServiceScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xl,
+    backgroundColor: COLORS.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  topBarTitle: { ...TYPOGRAPHY.h3, fontWeight: '700', color: COLORS.text },
   scrollContent: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.md },
   header: { marginBottom: SPACING.lg },
   title: { ...TYPOGRAPHY.h2, color: COLORS.text, marginBottom: SPACING.xs },
   subtitle: { ...TYPOGRAPHY.body2, color: COLORS.textMuted },
   formContainer: { marginBottom: SPACING.xl },
   label: { ...TYPOGRAPHY.body1, color: COLORS.text, marginBottom: SPACING.xs, fontWeight: '600' },
+  sectionLabel: { ...TYPOGRAPHY.body1, color: COLORS.text, fontWeight: '700', marginBottom: SPACING.xs, marginTop: SPACING.sm },
+  sectionHint: { ...TYPOGRAPHY.caption, color: COLORS.textMuted, marginBottom: SPACING.md },
   input: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -226,6 +389,53 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   picker: { height: verticalScale(50) },
+  photoActions: { flexDirection: 'row', gap: SPACING.sm, flexWrap: 'wrap', marginBottom: SPACING.sm },
+  secondaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    borderRadius: BORDER_RADIUS.md,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    marginBottom: SPACING.sm,
+  },
+  secondaryButtonText: { color: COLORS.primary, fontWeight: '600' },
+  imageRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  imageInput: { flex: 1 },
+  removeImageButton: {
+    width: verticalScale(44),
+    height: verticalScale(44),
+    borderRadius: BORDER_RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+    backgroundColor: COLORS.surface,
+  },
+  thumbRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.md },
+  thumbWrap: {
+    width: verticalScale(84),
+    height: verticalScale(84),
+    borderRadius: BORDER_RADIUS.md,
+    overflow: 'hidden',
+    backgroundColor: COLORS.surface,
+  },
+  thumb: { width: '100%', height: '100%' },
+  thumbRemove: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   button: {
     backgroundColor: COLORS.primary,
     paddingVertical: SPACING.md,

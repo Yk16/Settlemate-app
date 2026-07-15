@@ -7,7 +7,9 @@ export const createListingSchema = {
     description: z.string().optional(), 
     price: z.number().int().min(0), 
     pricingModel: z.enum(['PER_MONTH', 'PER_JOB', 'ONE_TIME']).default('PER_MONTH'), 
-    images: z.array(z.string()).optional() 
+    images: z.array(z.string()).optional(),
+    city: z.string().optional(),
+    state: z.string().optional(),
   }) 
 };
 

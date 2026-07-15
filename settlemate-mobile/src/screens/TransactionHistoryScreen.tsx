@@ -5,10 +5,10 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
   FlatList,
   useWindowDimensions,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
@@ -110,7 +110,7 @@ export const TransactionHistoryScreen = () => {
             },
           ]}
         >
-          {item.type === 'credit' ? '+' : '-'} ${item.amount.toFixed(2)}
+          {item.type === 'credit' ? '+' : '-'} ₹{item.amount.toFixed(2)}
         </Text>
         <View
           style={[
@@ -147,14 +147,24 @@ export const TransactionHistoryScreen = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: COLORS.background }]}>
+      {/* Fixed Header */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="chevron-back" size={24} color={COLORS.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Transaction History</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerRow}>
-          <Text style={[styles.pageTitle, { fontSize: moderateScale(28) }]}>Transaction History</Text>
-        </View>
 
         {/* Filter Tabs */}
         <View style={styles.filterContainer}>
@@ -189,13 +199,13 @@ export const TransactionHistoryScreen = () => {
           <View style={[styles.summaryCard, { backgroundColor: '#D1FAE5' }]}>
             <Text style={styles.summaryLabel}>Total Income</Text>
             <Text style={[styles.summaryAmount, { color: '#10B981' }]}>
-              +$550.00
+              +₹550.00
             </Text>
           </View>
           <View style={[styles.summaryCard, { backgroundColor: '#FEE2E2' }]}>
             <Text style={styles.summaryLabel}>Total Expenses</Text>
             <Text style={[styles.summaryAmount, { color: '#EF4444' }]}>
-              -$275.00
+              -₹275.00
             </Text>
           </View>
         </View>
@@ -223,19 +233,26 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.lg,
     paddingBottom: SPACING.xxl,
   },
-  headerRow: {
+  header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: SPACING.lg,
-    paddingBottom: SPACING.md,
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    backgroundColor: COLORS.background,
     borderBottomWidth: 1,
-    borderBottomColor: `${COLORS.primary}15`,
+    borderBottomColor: COLORS.border,
   },
-  pageTitle: {
-    ...TYPOGRAPHY.h1,
+  backButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    ...TYPOGRAPHY.h3,
+    fontWeight: '700',
     color: COLORS.text,
-    letterSpacing: 0.8,
   },
   filterContainer: {
     flexDirection: 'row',
@@ -243,12 +260,14 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   filterTab: {
-    paddingHorizontal: SPACING.md,
+    flex: 1,
+    paddingHorizontal: SPACING.sm,
     paddingVertical: SPACING.sm,
     borderRadius: BORDER_RADIUS.round,
     backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
+    alignItems: 'center',
   },
   filterTabActive: {
     backgroundColor: COLORS.primary,
@@ -269,10 +288,11 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     flex: 1,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.lg,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.md,
     borderRadius: BORDER_RADIUS.xl,
     alignItems: 'center',
+    minWidth: 0,
   },
   summaryLabel: {
     ...TYPOGRAPHY.caption,
@@ -288,25 +308,22 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.lg,
     padding: SPACING.md,
     marginBottom: SPACING.md,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   transactionContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
+    marginBottom: SPACING.sm,
   },
   transactionIcon: {
-    width: moderateScale(48),
-    height: moderateScale(48),
+    width: moderateScale(44),
+    height: moderateScale(44),
     borderRadius: BORDER_RADIUS.lg,
     backgroundColor: COLORS.background,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: SPACING.md,
+    marginRight: SPACING.sm,
   },
   transactionIconText: {
     fontSize: moderateScale(20),
@@ -332,13 +349,14 @@ const styles = StyleSheet.create({
     fontSize: moderateScale(11),
   },
   transactionRight: {
-    alignItems: 'flex-end',
-    marginLeft: SPACING.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   transactionAmount: {
     ...TYPOGRAPHY.body2,
     fontWeight: '700',
-    marginBottom: SPACING.sm,
+    marginRight: SPACING.sm,
   },
   statusBadge: {
     paddingHorizontal: SPACING.sm,

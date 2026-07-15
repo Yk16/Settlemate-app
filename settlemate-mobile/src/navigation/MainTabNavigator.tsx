@@ -12,7 +12,6 @@ import { ServicesScreen } from '../screens/ServicesScreen';
 import { ChatNavigator } from './ChatNavigator';
 import { ProfileNavigator } from './ProfileNavigator';
 import { MyPropertiesScreen } from '../screens/MyPropertiesScreen';
-import { UpgradeRequestScreen } from '../screens/UpgradeRequestScreen';
 import { AdminUsersScreen } from '../screens/AdminUsersScreen';
 import { AddServiceScreen } from '../screens/AddServiceScreen';
 import { AddHouseScreen } from '../screens/AddHouseScreen';
@@ -126,21 +125,12 @@ export const MainTabNavigator = () => {
 
       {/* Hidden Screens (Navigable but no tab button) */}
       <Tab.Screen
-        name="UpgradeRequest"
-        component={UpgradeRequestScreen}
-        options={{
-          tabBarButton: () => null,
-          title: 'Upgrade Request',
-          headerShown: true,
-        }}
-      />
-      <Tab.Screen
         name="AddService"
         component={AddServiceScreen}
         options={{
           tabBarButton: () => null,
           title: 'Add Service',
-          headerShown: true,
+          headerShown: false,
         }}
       />
       <Tab.Screen
@@ -149,7 +139,7 @@ export const MainTabNavigator = () => {
         options={{
           tabBarButton: () => null,
           title: 'Add House',
-          headerShown: true,
+          headerShown: false,
         }}
       />
       <Tab.Screen

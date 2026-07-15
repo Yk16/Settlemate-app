@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '../store/authStore';
 import apiClient from '../api/client';
@@ -38,6 +39,7 @@ export const EditProfileScreen = () => {
   // UI states
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [profileMessage, setProfileMessage] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -169,8 +171,62 @@ export const EditProfileScreen = () => {
   const maxSectionWidth = isWideScreen ? 500 : '100%';
 
   const handleAvatarPress = () => {
-    // This would open image picker in real implementation
-    Alert.alert('Avatar', 'Open image picker to select a new profile photo');
+    Alert.alert('Change Profile Photo', 'Choose how you want to update your photo', [
+      { text: 'Take Photo', onPress: () => pickAvatar(true) },
+      { text: 'Choose from Gallery', onPress: () => pickAvatar(false) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const pickAvatar = async (useCamera: boolean) => {
+    const permissionMethod = useCamera
+      ? ImagePicker.requestCameraPermissionsAsync
+      : ImagePicker.requestMediaLibraryPermissionsAsync;
+
+    const { status } = await permissionMethod();
+    if (status !== 'granted') {
+      Alert.alert('Permission Required', `${useCamera ? 'Camera' : 'Gallery'} permission is needed.`);
+      return;
+    }
+
+    const launchMethod = useCamera
+      ? ImagePicker.launchCameraAsync
+      : ImagePicker.launchImageLibraryAsync;
+
+    const result = await launchMethod({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      let avatarValue = asset.uri;
+      if (asset.base64) {
+        avatarValue = `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`;
+      }
+      uploadAvatar(avatarValue);
+    }
+  };
+
+  const uploadAvatar = async (avatarData: string) => {
+    setIsUploadingAvatar(true);
+    try {
+      const response = await apiClient.put('/users/me', { avatar: avatarData });
+      const updatedProfile = response.data?.data ?? response.data;
+      const mergedProfile = { ...(user ?? {}), ...updatedProfile };
+      await AsyncStorage.setItem('user', JSON.stringify(mergedProfile));
+      useAuthStore.setState({ user: mergedProfile });
+      setProfileMessage({ type: 'success', text: 'Profile photo updated!' });
+      setTimeout(() => setProfileMessage(null), 3000);
+    } catch (error) {
+      console.error('Failed to upload avatar', error);
+      setProfileMessage({ type: 'error', text: 'Failed to update photo' });
+    } finally {
+      setIsUploadingAvatar(false);
+    }
   };
 
   // Message component
@@ -232,12 +288,26 @@ export const EditProfileScreen = () => {
             style={styles.avatarContainer}
             onPress={handleAvatarPress}
             activeOpacity={0.7}
+            disabled={isUploadingAvatar}
           >
             <View style={styles.avatarPlaceholder}>
-              <Text style={styles.avatarText}>{initials}</Text>
-              <View style={styles.cameraIconBadge}>
-                <Ionicons name="camera" size={14} color={COLORS.surface} />
-              </View>
+              {user?.avatar ? (
+                <Image
+                  source={{ uri: user.avatar }}
+                  style={{ width: moderateScale(96), height: moderateScale(96), borderRadius: moderateScale(48) }}
+                />
+              ) : (
+                <Text style={styles.avatarText}>{initials}</Text>
+              )}
+              {isUploadingAvatar ? (
+                <View style={styles.cameraIconBadge}>
+                  <ActivityIndicator size="small" color={COLORS.surface} />
+                </View>
+              ) : (
+                <View style={styles.cameraIconBadge}>
+                  <Ionicons name="camera" size={14} color={COLORS.surface} />
+                </View>
+              )}
             </View>
           </TouchableOpacity>
           <Text style={styles.avatarName}>{displayName}</Text>

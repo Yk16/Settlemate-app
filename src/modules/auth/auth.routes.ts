@@ -9,6 +9,8 @@ import {
     otpRequestSchema,
     otpVerifySchema,
     refreshTokenSchema,
+    passwordResetRequestSchema,
+    passwordResetSchema,
 } from './auth.schema';
 
 const router = Router();
@@ -61,6 +63,20 @@ router.post('/refresh', validate(refreshTokenSchema), authController.refreshToke
  * @access  Private
  */
 router.post('/logout', authenticate, authController.logout);
+
+/**
+ * @route   POST /api/v1/auth/password-reset/request
+ * @desc    Request password reset (sends token via email)
+ * @access  Public
+ */
+router.post('/password-reset/request', validate(passwordResetRequestSchema), authController.requestPasswordReset);
+
+/**
+ * @route   POST /api/v1/auth/password-reset/reset
+ * @desc    Reset password with token
+ * @access  Public
+ */
+router.post('/password-reset/reset', validate(passwordResetSchema), authController.resetPassword);
 
 /**
  * @route   POST /api/v1/auth/oauth/:provider
