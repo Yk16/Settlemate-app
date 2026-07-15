@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../store/authStore';
 import { fetchHouseById } from '../api/housingApi';
+import { createBooking } from '../api/bookingApi';
 import { House } from '../types/housing';
 import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
 import { verticalScale } from '../utils/responsive';
@@ -29,6 +30,10 @@ export const HouseDetailsScreen = () => {
   const houseId = useMemo(() => route?.params?.houseId ?? routeHouse?.id, [route?.params, routeHouse?.id]);
   const [house, setHouse] = useState<House | null>(routeHouse ?? null);
   const [loading, setLoading] = useState(!routeHouse);
+  const [bookingModalVisible, setBookingModalVisible] = useState(false);
+  const [bookingMessage, setBookingMessage] = useState('');
+  const [checkInDate, setCheckInDate] = useState('');
+  const [bookingLoading, setBookingLoading] = useState(false);
 
   useEffect(() => {
     if (!houseId) {
@@ -51,6 +56,48 @@ export const HouseDetailsScreen = () => {
       })
       .finally(() => setLoading(false));
   }, [houseId, routeHouse]);
+
+  const handleBooking = async () => {
+    if (!house) return;
+
+    if (!bookingMessage.trim() && !checkInDate.trim()) {
+      Alert.alert('Information', 'Please add a message or check-in date for your booking request');
+      return;
+    }
+
+    setBookingLoading(true);
+    try {
+      const bookingData: any = {
+        houseId: Number(house.id),
+      };
+
+      if (bookingMessage.trim()) {
+        bookingData.message = bookingMessage.trim();
+      }
+
+      if (checkInDate.trim()) {
+        // Validate date format
+        const date = new Date(checkInDate);
+        if (isNaN(date.getTime())) {
+          Alert.alert('Invalid Date', 'Please enter a valid date');
+          setBookingLoading(false);
+          return;
+        }
+        bookingData.checkInDate = date.toISOString();
+      }
+
+      await createBooking(bookingData);
+      Alert.alert('Success', 'Your booking request has been sent to the owner!');
+      setBookingModalVisible(false);
+      setBookingMessage('');
+      setCheckInDate('');
+    } catch (error: any) {
+      console.error('[HouseDetailsScreen] Booking error:', error);
+      Alert.alert('Error', error?.response?.data?.message || 'Failed to create booking request');
+    } finally {
+      setBookingLoading(false);
+    }
+  };
 
   const isOwner = Boolean(user?.id && house?.owner?.id && Number(user.id) === Number(house.owner.id));
   const canEdit = isOwner && house?.status !== 'RENTED';
@@ -111,7 +158,12 @@ export const HouseDetailsScreen = () => {
                 <Ionicons name="lock-closed-outline" size={16} color={COLORS.textMuted} />
                 <Text style={styles.lockedNoticeText}>Editing is locked while this property is rented</Text>
               </View>
-            ) : null}
+            ) : (
+              <TouchableOpacity style={styles.primaryButton} onPress={() => setBookingModalVisible(true)}>
+                <Ionicons name="calendar-outline" size={18} color={COLORS.surface} />
+                <Text style={styles.primaryButtonText}>Book Now</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -198,6 +250,82 @@ export const HouseDetailsScreen = () => {
           </View>
         ) : null}
       </ScrollView>
+
+      <Modal
+        visible={bookingModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setBookingModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalContainer}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Book Property</Text>
+                <TouchableOpacity
+                  onPress={() => setBookingModalVisible(false)}
+                  style={styles.modalCloseBtn}
+                >
+                  <Ionicons name="close" size={24} color={COLORS.text} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.modalBody}>
+                <View style={styles.formGroup}>
+                  <Text style={styles.formLabel}>Message (Optional)</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    placeholder="Add your message or questions..."
+                    placeholderTextColor={COLORS.textMuted}
+                    multiline
+                    numberOfLines={4}
+                    value={bookingMessage}
+                    onChangeText={setBookingMessage}
+                    editable={!bookingLoading}
+                  />
+                </View>
+
+                <View style={styles.formGroup}>
+                  <Text style={styles.formLabel}>Desired Check-in Date (Optional)</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    placeholder="YYYY-MM-DD (e.g., 2026-06-15)"
+                    placeholderTextColor={COLORS.textMuted}
+                    value={checkInDate}
+                    onChangeText={setCheckInDate}
+                    editable={!bookingLoading}
+                  />
+                  <Text style={styles.formHint}>Enter the date you'd like to move in</Text>
+                </View>
+              </View>
+
+              <View style={styles.modalFooter}>
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={() => setBookingModalVisible(false)}
+                  disabled={bookingLoading}
+                >
+                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.submitButton, bookingLoading && styles.disabledButton]}
+                  onPress={handleBooking}
+                  disabled={bookingLoading}
+                >
+                  {bookingLoading ? (
+                    <ActivityIndicator color={COLORS.surface} size="small" />
+                  ) : (
+                    <Text style={styles.submitButtonText}>Send Request</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -402,5 +530,97 @@ const styles = StyleSheet.create({
   },
   disabledButtonText: {
     color: COLORS.textMuted,
+  },
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: COLORS.background,
+    borderTopLeftRadius: BORDER_RADIUS.xl,
+    borderTopRightRadius: BORDER_RADIUS.xl,
+    maxHeight: '90%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  modalTitle: {
+    ...TYPOGRAPHY.h3,
+    color: COLORS.text,
+  },
+  modalCloseBtn: {
+    padding: SPACING.sm,
+  },
+  modalBody: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.lg,
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.lg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  formGroup: {
+    marginBottom: SPACING.lg,
+  },
+  formLabel: {
+    ...TYPOGRAPHY.body1,
+    color: COLORS.text,
+    fontWeight: '600',
+    marginBottom: SPACING.sm,
+  },
+  formHint: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textMuted,
+    marginTop: SPACING.xs,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: BORDER_RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    backgroundColor: COLORS.surface,
+    color: COLORS.text,
+    ...TYPOGRAPHY.body2,
+  },
+  cancelButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: BORDER_RADIUS.md,
+    paddingVertical: SPACING.md,
+    alignItems: 'center',
+  },
+  cancelButtonText: {
+    color: COLORS.text,
+    fontWeight: '600',
+  },
+  submitButton: {
+    flex: 1,
+    backgroundColor: COLORS.primary,
+    borderRadius: BORDER_RADIUS.md,
+    paddingVertical: SPACING.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitButtonText: {
+    color: COLORS.surface,
+    fontWeight: '700',
   },
 });

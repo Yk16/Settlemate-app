@@ -28,13 +28,6 @@ const requireOwner = (req: any, res: any, next: any) => {
  */
 router.get('/', validate(houseListQuerySchema, 'query'), housingController.listHouses);
 
-/**
- * @route   GET /api/v1/houses/:id
- * @desc    Get house details
- * @access  Public (optional auth for view tracking)
- */
-router.get('/:id', optionalAuth, validate(houseIdParamSchema, 'params'), housingController.getHouse);
-
 // ============================================
 // OWNER ROUTES (authenticated + OWNER role)
 // ============================================
@@ -45,6 +38,13 @@ router.get('/:id', optionalAuth, validate(houseIdParamSchema, 'params'), housing
  * @access  OWNER only
  */
 router.get('/owner/my', authenticate, requireOwner, validate(houseListQuerySchema, 'query'), housingController.getMyHouses);
+
+/**
+ * @route   GET /api/v1/houses/:id
+ * @desc    Get house details
+ * @access  Public (optional auth for view tracking)
+ */
+router.get('/:id', optionalAuth, validate(houseIdParamSchema, 'params'), housingController.getHouse);
 
 /**
  * @route   POST /api/v1/houses

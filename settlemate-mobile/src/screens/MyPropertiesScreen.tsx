@@ -8,6 +8,7 @@ import { HouseCard } from '../components/HouseCard';
 import { COLORS, SPACING, BORDER_RADIUS, TYPOGRAPHY } from '../theme/colors';
 import { moderateScale } from '../utils/responsive';
 import { House } from '../types/housing';
+import { deleteHouse, normalizeHouse } from '../api/housingApi';
 
 export const MyPropertiesScreen = () => {
   const navigation = useNavigation<any>();
@@ -24,10 +25,8 @@ export const MyPropertiesScreen = () => {
     setLoading(true);
     try {
       const res = await apiClient.get('/houses/owner/my');
-      const houses = (res.data?.houses || []).map((house: any) => ({
-        ...house,
-        id: String(house.id),
-      })) as House[];
+      const housesData = res.data?.data?.houses ?? res.data?.data ?? res.data?.houses ?? [];
+      const houses = (housesData || []).map(normalizeHouse) as House[];
       setProperties(houses);
     } catch (err: any) {
       console.error('Fetch error', err);
@@ -35,6 +34,29 @@ export const MyPropertiesScreen = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleDelete = (house: House) => {
+    Alert.alert(
+      'Delete Property',
+      `Delete "${house.title}"? This action cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteHouse(String(house.id));
+              setProperties((current) => current.filter((item) => item.id !== house.id));
+            } catch (error: any) {
+              console.error('Delete error', error);
+              Alert.alert('Error', error?.response?.data?.error?.message || error?.response?.data?.message || error?.message || 'Failed to delete property');
+            }
+          },
+        },
+      ]
+    );
   };
 
   useEffect(() => {
@@ -81,6 +103,10 @@ export const MyPropertiesScreen = () => {
                 >
                   <Ionicons name="create-outline" size={16} color={item.status === 'RENTED' ? COLORS.textMuted : COLORS.primary} />
                   <Text style={[styles.actionText, item.status === 'RENTED' && styles.actionTextDisabled]}>Edit</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.deleteButton} onPress={() => handleDelete(item)}>
+                  <Ionicons name="trash-outline" size={16} color={COLORS.error} />
+                  <Text style={styles.deleteText}>Delete</Text>
                 </TouchableOpacity>
                 <Text style={styles.statusText}>{item.status || 'AVAILABLE'}</Text>
               </View>
@@ -157,6 +183,18 @@ const styles = StyleSheet.create({
   actionButtonDisabled: { opacity: 0.5 },
   actionText: { color: COLORS.primary, fontWeight: '700' },
   actionTextDisabled: { color: COLORS.textMuted },
+  deleteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: BORDER_RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.error,
+    backgroundColor: COLORS.surface,
+  },
+  deleteText: { color: COLORS.error, fontWeight: '700' },
   statusText: {
     ...TYPOGRAPHY.caption,
     color: COLORS.textMuted,

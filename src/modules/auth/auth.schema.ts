@@ -19,9 +19,9 @@ export const phoneRegisterSchema = z.object({
     name: z.string().min(2).max(100).optional(),
 });
 
-// Email/Password Login
+// Email/Password Login (accepts email or phone as identifier)
 export const loginSchema = z.object({
-    email: z.string().email('Invalid email format'),
+    email: z.string().min(1, 'Email or phone is required'),
     password: z.string().min(1, 'Password is required'),
 });
 

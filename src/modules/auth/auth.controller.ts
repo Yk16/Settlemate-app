@@ -70,6 +70,24 @@ export class AuthController {
     });
 
     /**
+     * POST /api/v1/auth/password-reset/request
+     * Request password reset
+     */
+    requestPasswordReset = asyncHandler(async (req: Request, res: Response) => {
+        const result = await authService.requestPasswordReset(req.body);
+        successResponse(res, result);
+    });
+
+    /**
+     * POST /api/v1/auth/password-reset/reset
+     * Reset password with token
+     */
+    resetPassword = asyncHandler(async (req: Request, res: Response) => {
+        const result = await authService.resetPassword(req.body);
+        successResponse(res, result, 'Password reset successful');
+    });
+
+    /**
      * POST /api/v1/auth/oauth/:provider
      * OAuth login
      */

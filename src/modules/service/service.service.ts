@@ -17,6 +17,8 @@ export class MarketplaceService {
                 price: input.price,
                 pricingModel: input.pricingModel,
                 images: input.images ? JSON.stringify(input.images) : '[]',
+                city: input.city || null,
+                state: input.state || null,
                 status: 'PENDING', // Service providers are PENDING by default
                 rejectionReason: null,
             },

@@ -56,6 +56,7 @@ export const AdminUsersScreen = () => {
   const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<ServiceProviderItem | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [fullScreenImage, setFullScreenImage] = useState<string | null>(null);
   const compact = width < 380;
 
   const fetchUsers = async () => {
@@ -261,8 +262,11 @@ export const AdminUsersScreen = () => {
                     <View style={styles.docRow}><Text style={styles.docLabel}>Number</Text><Text style={styles.docValue}>{doc.documentNumber || 'N/A'}</Text></View>
                     <View style={styles.docRow}><Text style={styles.docLabel}>Submitted</Text><Text style={styles.docValue}>{doc.submittedAt ? new Date(doc.submittedAt).toLocaleString() : 'N/A'}</Text></View>
                     {!!doc.documentImage && (
-                      <TouchableOpacity onPress={() => openDocument(doc.documentImage)} activeOpacity={0.85}>
+                      <TouchableOpacity onPress={() => setFullScreenImage(doc.documentImage ?? null)} activeOpacity={0.85}>
                         <Image source={{ uri: doc.documentImage }} style={styles.docImage} resizeMode="cover" />
+                        <View style={{ position: 'absolute', bottom: SPACING.xs, right: SPACING.xs, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: BORDER_RADIUS.sm, paddingHorizontal: SPACING.xs, paddingVertical: 2 }}>
+                          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '600' }}>Tap to view full</Text>
+                        </View>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -327,6 +331,20 @@ export const AdminUsersScreen = () => {
               )}
             </ScrollView>
           </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={!!fullScreenImage}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFullScreenImage(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.95)', justifyContent: 'center', alignItems: 'center' }}>
+          <TouchableOpacity style={{ position: 'absolute', top: SPACING.xl, right: SPACING.md, zIndex: 10, padding: SPACING.sm }} onPress={() => setFullScreenImage(null)}>
+            <Ionicons name="close" size={28} color="#fff" />
+          </TouchableOpacity>
+          <Image source={{ uri: fullScreenImage || '' }} style={{ width: width * 0.95, height: '80%', borderRadius: BORDER_RADIUS.md }} resizeMode="contain" />
         </View>
       </Modal>
     </SafeAreaView>

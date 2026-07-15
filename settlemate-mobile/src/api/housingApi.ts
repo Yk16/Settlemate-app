@@ -22,7 +22,7 @@ const parseMaybeNumber = (value: unknown): number | undefined => {
   return Number.isNaN(parsed) ? undefined : parsed;
 };
 
-const normalizeHouse = (house: any): House => ({
+export const normalizeHouse = (house: any): House => ({
   id: String(house.id),
   title: house.title,
   description: house.description,
@@ -113,5 +113,10 @@ export const fetchHouseById = async (houseId: string): Promise<House | null> => 
 
 export const updateHouse = async (houseId: string, payload: Partial<House>) => {
   const response = await apiClient.put(`/houses/${houseId}`, payload);
+  return response.data;
+};
+
+export const deleteHouse = async (houseId: string) => {
+  const response = await apiClient.delete(`/houses/${houseId}`);
   return response.data;
 };

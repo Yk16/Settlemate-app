@@ -7,30 +7,32 @@ import { Button } from '../components/ui/Button';
 export const LoginScreen = ({ navigation }: any) => {
   const { login } = useAuthStore();
   
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert('Error', 'Please enter email and password');
+    if (!identifier || !password) {
+      Alert.alert('Error', 'Please enter email/phone and password');
       return;
     }
 
     try {
       setIsLoading(true);
-      const response = await apiClient.post('/auth/login', {
-        email: email.trim().toLowerCase(),
-        password,
-      });
+      const payload: Record<string, string> = { password };
 
-      const { user, accessToken } = response.data.data;
-      await login(user, accessToken);
+      const isEmail = identifier.includes('@');
+      payload.email = isEmail ? identifier.trim().toLowerCase() : identifier.trim();
+
+      const response = await apiClient.post('/auth/login', payload);
+
+      const { user, accessToken, refreshToken } = response.data.data;
+      await login(user, accessToken, refreshToken);
     } catch (error: any) {
       console.error(error);
       Alert.alert(
         'Login Failed', 
-        error.response?.data?.error?.message || error.response?.data?.message || 'Invalid credentials or server error.'
+        error.displayMessage || error.response?.data?.error?.message || error.response?.data?.message || 'Invalid credentials or server error.'
       );
     } finally {
       setIsLoading(false);
@@ -50,15 +52,15 @@ export const LoginScreen = ({ navigation }: any) => {
 
         <View style={styles.formContainer}>
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Email Address</Text>
+            <Text style={styles.label}>Email or Phone</Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. name@domain.com"
+              placeholder="e.g. name@domain.com or +919876543210"
               placeholderTextColor="#9ca3af"
-              value={email}
-              onChangeText={setEmail}
+              value={identifier}
+              onChangeText={setIdentifier}
               autoCapitalize="none"
-              keyboardType="email-address"
+              keyboardType="default"
               autoCorrect={false}
             />
           </View>
@@ -76,7 +78,10 @@ export const LoginScreen = ({ navigation }: any) => {
             />
           </View>
 
-          <TouchableOpacity style={styles.forgotPassword}>
+          <TouchableOpacity 
+            style={styles.forgotPassword}
+            onPress={() => navigation.navigate('ForgotPassword')}
+          >
             <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
           </TouchableOpacity>
 

@@ -9,6 +9,7 @@ import { HelpSupportScreen } from '../screens/HelpSupportScreen';
 import { AdminUsersScreen } from '../screens/AdminUsersScreen';
 import OwnerKycScreen from '../screens/OwnerKycScreen';
 import ProviderKycScreen from '../screens/ProviderKycScreen';
+import { UpgradeRequestScreen } from '../screens/UpgradeRequestScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -24,6 +25,7 @@ export const ProfileNavigator = () => {
       <Stack.Screen name="ProviderKyc" component={ProviderKycScreen} />
       <Stack.Screen name="ProviderBookings" component={ProviderBookingsScreen} />
       <Stack.Screen name="AdminServiceProviders" component={AdminUsersScreen} />
+      <Stack.Screen name="UpgradeRequest" component={UpgradeRequestScreen} />
     </Stack.Navigator>
   );
 };
