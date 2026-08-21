@@ -107,7 +107,7 @@ export const houseListQuerySchema = z.object({
 });
 
 export const houseIdParamSchema = z.object({
-    id: z.string().uuid('Invalid house ID'),
+    id: z.coerce.number().int().positive('Invalid house ID'),
 });
 
 // ============================================

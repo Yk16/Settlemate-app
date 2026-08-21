@@ -10,7 +10,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
-    "seed:db": "node scripts/seedServices.js"
+    "seed:db": "node scripts/seedServices.js",
+    "seed:all": "node scripts/seedAll.js"
   },
   "dependencies": {
     "@prisma/client": "^4.16.0",

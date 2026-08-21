@@ -148,7 +148,8 @@ export const MainTabNavigator = () => {
         options={{
           tabBarButton: () => null,
           title: 'Property Details',
-          headerShown: true,
+          headerShown: false,
+          header: () => null,
         }}
       />
     </Tab.Navigator>
