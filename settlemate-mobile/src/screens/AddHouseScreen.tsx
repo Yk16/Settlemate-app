@@ -111,7 +111,7 @@ const toArray = (value: string) =>
 const normalizeHouseToForm = (house: House): FormValues => ({
   title: house.title ?? "",
   description: house.description ?? "",
-  type: house.type ?? "APARTMENT",
+  type: (house.type && ["APARTMENT", "INDEPENDENT_HOUSE", "VILLA"].includes(house.type) ? house.type : "APARTMENT") as CreateHouseInput["type"],
   addressLine1: house.addressLine1 ?? "",
   addressLine2: house.addressLine2 ?? "",
   city: house.city ?? "",

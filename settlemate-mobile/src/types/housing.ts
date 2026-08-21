@@ -2,7 +2,7 @@ export interface House {
   id: string;
   title: string;
   description?: string;
-  type?: 'APARTMENT' | 'INDEPENDENT_HOUSE' | 'VILLA';
+  type?: 'APARTMENT' | 'INDEPENDENT_HOUSE' | 'VILLA' | 'ROOM' | 'PG' | 'SHARED_ROOM' | 'STUDIO';
   addressLine1?: string;
   addressLine2?: string;
   state?: string;
